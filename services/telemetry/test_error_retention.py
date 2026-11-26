@@ -70,6 +70,50 @@ class RetentionTests(unittest.TestCase):
         result = retention.prune(self.store, now=self.now + 3601)
         self.assertEqual(result['retained'], {'policy_missing_or_stale': 1})
 
+    def test_age_mode_prunes_individual_reports_regardless_of_activity_and_policy(self):
+        old = self.now - 7 * DAY
+        expired, unmapped = self.add(1, age=0, first_seen=old - DAY, last_seen=old)
+        _, protected = self.add(2, age=0, first_seen=old - DAY, last_seen=old)
+        mixed_old, mixed = self.add(3, age=0, first_seen=old - DAY, last_seen=old)
+        recent_report = mixed_old | {'report_id': 'f' * 32, 'last_seen': old + 1}
+        self.assertEqual(self.errors.upload(recent_report)[0], 201)
+        preview = self.prune(mode='age')
+        self.assertEqual(preview['candidates'], {'age': 2})
+        self.assertEqual(preview['candidate_reports'], 3)
+        self.sync({protected: 'protected', mixed: 'protected'})
+        with self.store.connect() as db:
+            db.execute('UPDATE error_retention_meta SET valid_until=0')
+        with patch.dict('os.environ', {'ERROR_RETENTION_MODE': 'age', 'ERROR_RETENTION_DAYS': '7'}):
+            result = self.prune(dry_run=False)
+            self.assertEqual(result['mode'], 'age')
+            self.assertEqual(result['candidates'], {'age': 2})
+            self.assertEqual(result['retained'], {'within_retention': 1})
+            self.assertEqual(result['report_time_field'], 'last_seen')
+            self.assertEqual(result['deleted_reports'], 3)
+            for key in (unmapped, protected):
+                detail = self.errors.detail(key)
+                self.assertEqual(detail['data_state'], 'retired')
+                self.assertEqual(detail['retention_reason'], 'age')
+                self.assertEqual(detail['occurrences'], 3)
+            self.assertEqual(self.errors.detail(mixed)['data_state'], 'active')
+            self.assertEqual(self.errors.detail(mixed)['occurrences'], 6)
+            with self.store.connect() as db:
+                self.assertEqual([row[0] for row in db.execute('SELECT id FROM error_reports')], ['f' * 32])
+            self.assertEqual(self.errors.upload(expired)[1]['status'], 'duplicate')
+            self.assertEqual(self.errors.upload(mixed_old)[1]['status'], 'duplicate')
+
+    def test_age_mode_advances_inventory_revision_when_only_report_details_expire(self):
+        old = self.now - 7 * DAY
+        data, key = self.add(1, first_seen=old - DAY, last_seen=old)
+        self.assertEqual(self.errors.upload(data | {'report_id': 'f' * 32, 'last_seen': self.now})[0], 201)
+        first = self.errors.listing({'inventory': ['1']})
+        result = self.prune(mode='age', dry_run=False)
+        self.assertEqual((result['deleted_reports'], result['retired_groups']), (1, 0))
+        second = self.errors.listing({'inventory': ['1']})
+        self.assertGreater(second['revision'], first['revision'])
+        self.assertEqual(second['active_reports'], 1)
+        self.assertEqual(self.errors.detail(key)['data_state'], 'active')
+
     def test_protection_priority_and_explicit_closure_clock(self):
         _, key = self.add()
         self.sync({key: 'protected'})

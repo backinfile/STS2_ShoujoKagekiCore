@@ -23,6 +23,7 @@ parser.add_argument("--public-origin", "--page-origin", default=os.environ.get("
 parser.add_argument("--upload-origin", default=os.environ.get("TELEMETRY_UPLOAD_ORIGIN"))
 parser.add_argument("--error-max-groups", type=int)
 parser.add_argument("--error-max-reports", type=int)
+parser.add_argument("--error-retention-mode", choices=("policy", "age"))
 parser.add_argument("--error-retention-days", type=int)
 parser.add_argument("--error-ignored-retention-days", type=int)
 parser.add_argument("--page-access", choices=("link", "password"))
@@ -72,12 +73,18 @@ hashed = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=access["pas
                         text=True, capture_output=True, check=True).stdout.strip()
 password_file = CONFIG / "htpasswd"
 environment = CONFIG / "service.env"
+retention_mode = "policy"
 limits = {"RAW_SUBMISSIONS_LIMIT_BYTES": 4 * 1024**3, "ERROR_MAX_GROUPS": 20000, "ERROR_MAX_REPORTS": 250000, "ERROR_RETENTION_DAYS": 7, "ERROR_IGNORED_RETENTION_DAYS": 3}
 if environment.exists():
     for line in environment.read_text().splitlines():
         key, _, value = line.partition("=")
         if key in limits:
             limits[key] = int(value)
+        elif key == "ERROR_RETENTION_MODE":
+            retention_mode = value
+retention_mode = args.error_retention_mode or retention_mode
+if retention_mode not in ("policy", "age"):
+    raise SystemExit("Error retention mode must be policy or age")
 for key, value in (("ERROR_MAX_GROUPS", args.error_max_groups), ("ERROR_MAX_REPORTS", args.error_max_reports),
                    ("ERROR_RETENTION_DAYS", args.error_retention_days),
                    ("ERROR_IGNORED_RETENTION_DAYS", args.error_ignored_retention_days)):
@@ -93,6 +100,7 @@ environment_text = (f"DATABASE_PATH={DATA}/history.sqlite3\nPORT=42767\n"
                        f"TELEMETRY_INGEST_PAUSE_FILE={DATA}/ingest-paused\n"
                        f"READ_KEY={access['read_key']}\n"
                        f"TELEMETRY_WEB_ROOT={ROOT}/current/web\n"
+                       f"ERROR_RETENTION_MODE={retention_mode}\n"
                        + "".join(f"{key}={value}\n" for key, value in limits.items()))
 
 current = ROOT / "current"
@@ -409,7 +417,7 @@ CPUQuota=25%
 TimeoutStartSec=10min
 """
 files[Path("/etc/systemd/system/karen-observatory-error-retention.timer")] = """[Unit]
-Description=Daily error retention after the morning review
+Description=Daily error retention
 [Timer]
 OnCalendar=*-*-* 02:30:00 UTC
 Persistent=true

@@ -60,16 +60,20 @@ PWA 清单及 Worker 使用相对作用域，沿用现有页面访问路径。�
 
 安装器保留既有容量与期限配置，新增 `--error-retention-days`、`--error-ignored-retention-days`，默认分别为 7 和 3 天。发行目录包含 `error_retention.py`。
 
-`karen-observatory-error-retention.timer` 每天 UTC 02:30 执行，对应北京时间 10:30，另有 0 至 10 分钟随机延迟，补跑由 `Persistent=true` 控制。安排在北京时间 09:00 每日巡检之后。清理只采纳有效的指纹策略，上传入口继续使用现有鉴权、限流及容量规则。
+`karen-observatory-error-retention.timer` 每天 UTC 02:30 执行，对应北京时间 10:30，另有 0 至 10 分钟随机延迟，补跑由 `Persistent=true` 控制。
+
+使用 `python3 install.py --error-retention-mode age --error-retention-days 7` 选择纯时间模式。定时器逐份按报告的最后一次事件时间 `last_seen` 清理，满 7 天即符合条件。同一指纹下的旧报告和新报告分别判断。待修、忽略和结案标签均采用同一时限。
+
+默认 `policy` 模式使用有效的指纹策略，定时任务安排在北京时间 09:00 巡检之后。该模式要求导入巡检策略。
 
 上线依次执行以下步骤。
 
 1. 从已确认的源码提交生成新 release，记录文件哈希。备份数据库、访问配置和当前 release 指向。
-2. 使用只读一致副本验证迁移，核对原正文、指纹、累计次数、事件时间和环境内容。保存 dry-run 输出，确认保留名单和迁移宽限期。
+2. 使用只读一致副本验证迁移，核对原正文、指纹、累计次数、事件时间和环境内容。保存 dry-run 输出，核对当前模式的清理条件。
 3. 按现有授权流程复制 release 并执行 `install.py`。安装器为旧库生成迁移前备份，启动新服务并安装每日清理定时器单元。
-4. Karen 按 `docs/error-watch-retention.md` 完成一次全分页巡检及审阅，导入指纹策略。同步先暂停清理，再原子导入。失败时保持暂停，下一次成功同步恢复。
+4. 使用 `policy` 模式时，Karen 按 `docs/error-watch-retention.md` 完成一次全分页巡检及审阅，导入指纹策略。同步先暂停清理，再原子导入。失败时保持暂停，下一次成功同步恢复。
 5. 在生产主机以服务用户执行 `app.py --prune-errors --dry-run`，核对候选、保留、预计正文及环境释放量，再按批准的上线安排执行 `systemctl enable --now karen-observatory-error-retention.timer`。`systemctl start karen-observatory-error-retention.service` 可手动触发已安装的清理入口。
-6. 核对服务、定时器、清理日志、容量计数及下一次巡检。首次迁移后，旧记录需要经过完整宽限期才会进入候选。
+6. 核对服务、定时器、清理日志、容量计数及下一次巡检。`policy` 模式下，首次迁移的旧记录经过完整宽限期后进入候选。
 
 同步策略通过现有 SSH 管理连接及本地 CLI 完成，公开上传与只读 API 路由保持现有权限。Karen `tools/error_watch.py sync --ssh-host <production-ssh-config>` 使用服务身份导入，SSH 身份需要能够调用 `runuser`。
 

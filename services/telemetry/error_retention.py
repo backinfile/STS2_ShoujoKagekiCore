@@ -1,4 +1,4 @@
-"""Transactional error lifecycle and conservative, fingerprint-based review policy."""
+"""Transactional error lifecycle based on report age or a fingerprint review policy."""
 import hashlib
 import gzip
 import json
@@ -114,14 +114,21 @@ def space(db):
             'vacuum_recommended': free * size >= 16 * 1024**2 and free >= pages * 0.2}
 
 
-def prune(store, dry_run=True, now=None, ordinary_days=None, ignored_days=None):
+def prune(store, dry_run=True, now=None, ordinary_days=None, ignored_days=None, mode=None):
     started = time.monotonic()
     now = int(time.time()) if now is None else now
+    mode = os.environ.get('ERROR_RETENTION_MODE', 'policy') if mode is None else mode
+    if mode not in ('policy', 'age'):
+        raise ValueError('invalid_error_retention_mode')
+    age_only = mode == 'age'
     ordinary_days = int(os.environ.get('ERROR_RETENTION_DAYS', '7')) if ordinary_days is None else ordinary_days
     ignored_days = int(os.environ.get('ERROR_IGNORED_RETENTION_DAYS', '3')) if ignored_days is None else ignored_days
     if not 1 <= ordinary_days <= 3650 or not 1 <= ignored_days <= 3650:
         raise ValueError('invalid_error_retention_days')
-    result = {'dry_run': dry_run, 'at': now, 'ordinary_days': ordinary_days, 'ignored_days': ignored_days,
+    cutoff = now - ordinary_days * DAY
+    report_filter = 'last_seen<=?' if age_only else 'group_id IN (SELECT id FROM retention_candidates)'
+    report_parameters = (cutoff,) if age_only else ()
+    result = {'dry_run': dry_run, 'at': now, 'mode': mode, 'ordinary_days': ordinary_days, 'ignored_days': ignored_days,
               'candidates': {}, 'retained': {}, 'candidate_groups': 0, 'candidate_reports': 0,
               'body_bytes': 0, 'estimated_removed_body_bytes': 0, 'orphan_environments': 0, 'orphan_environment_bytes': 0,
               'deleted_reports': 0, 'retired_groups': 0, 'deleted_environments': 0,
@@ -136,16 +143,24 @@ def prune(store, dry_run=True, now=None, ordinary_days=None, ignored_days=None):
         meta = db.execute('SELECT * FROM error_retention_meta').fetchone()
         result['policy_generated_at'] = meta['generated_at']
         result['policy_valid_until'] = meta['valid_until']
-        rows = db.execute("""SELECT g.id,g.last_activity,g.retired_at,p.status,p.closed_at,
+        if age_only:
+            result['report_time_field'] = 'last_seen'
+            result['candidate_reports'] = db.execute(
+                'SELECT COUNT(*) FROM error_reports WHERE last_seen<=?', (cutoff,)).fetchone()[0]
+        rows = db.execute("""SELECT g.id,g.last_seen,g.last_activity,g.retired_at,p.status,p.closed_at,
             substr(g.message,1,160) AS summary,
             length(CAST(g.message AS BLOB))+length(CAST(g.stack AS BLOB)) AS body_bytes,
-            (SELECT COUNT(*) FROM error_reports r WHERE r.group_id=g.id) AS reports
-            FROM error_groups g LEFT JOIN error_retention_policy p ON p.id=g.id""").fetchall()
-        candidates = []
+             (SELECT COUNT(*) FROM error_reports r WHERE r.group_id=g.id) AS reports,
+             (? AND EXISTS(SELECT 1 FROM error_reports r WHERE r.group_id=g.id AND r.last_seen>?)) AS recent_reports
+             FROM error_groups g LEFT JOIN error_retention_policy p ON p.id=g.id""", (int(age_only), cutoff)).fetchall()
+        candidates = {}
         for row in rows:
             eligible = False
             if row['retired_at']:
                 reason = 'already_retired'
+            elif age_only:
+                eligible = row['last_seen'] <= cutoff and not row['recent_reports']
+                reason = 'age' if eligible else 'within_retention'
             elif not meta['generated_at'] or now >= meta['valid_until']:
                 reason = 'policy_missing_or_stale'
             elif row['status'] is None:
@@ -155,20 +170,21 @@ def prune(store, dry_run=True, now=None, ordinary_days=None, ignored_days=None):
             elif not row['last_activity']:
                 reason = 'activity_unknown'
             else:
-                days = ignored_days if row['status'] == 'ignored' else ordinary_days
+                status = row['status']
+                days = ignored_days if status == 'ignored' else ordinary_days
                 anchor = max(row['last_activity'], row['closed_at'] or 0)
                 eligible = now >= anchor + days * DAY
-                reason = row['status'] if eligible else 'within_retention'
+                reason = status if eligible else 'within_retention'
             bucket = result['candidates' if eligible else 'retained']
             bucket[reason] = bucket.get(reason, 0) + 1
             if eligible:
-                candidates.append(row['id'])
-                result['candidate_reports'] += row['reports']
+                candidates[row['id']] = reason
+                if not age_only:
+                    result['candidate_reports'] += row['reports']
                 body_bytes = row['body_bytes']
                 result['body_bytes'] += body_bytes
                 summary = row['summary'].splitlines()[0] if row['summary'] else ''
                 result['estimated_removed_body_bytes'] += body_bytes - len(summary.encode())
-        candidate_set = set(candidates)
         result['candidate_groups'] = len(candidates)
         db.execute('CREATE TEMP TABLE retention_candidates (id TEXT PRIMARY KEY)')
         db.executemany('INSERT INTO retention_candidates VALUES (?)', [(key,) for key in candidates])
@@ -180,19 +196,19 @@ def prune(store, dry_run=True, now=None, ordinary_days=None, ignored_days=None):
         result['orphan_environment_bytes'] = sum(row['bytes'] for row in orphans)
         result['space_before'] = space(db)
         if not dry_run:
-            for row in db.execute('SELECT * FROM error_reports WHERE group_id IN (SELECT id FROM retention_candidates)'):
+            for row in db.execute('SELECT * FROM error_reports WHERE ' + report_filter, report_parameters):
                 identity = report_identity({'session_id': row['session'], 'fingerprint': row['group_id'], 'first_seen': row['first_seen']})
                 db.execute('INSERT INTO error_receipts VALUES (?,?,?,?)', (row['id'], row['group_id'], identity, row['count']))
-            result['deleted_reports'] = db.execute('DELETE FROM error_reports WHERE group_id IN (SELECT id FROM retention_candidates)').rowcount
+            result['deleted_reports'] = db.execute('DELETE FROM error_reports WHERE ' + report_filter, report_parameters).rowcount
             for row in rows:
-                if row['id'] in candidate_set:
+                if row['id'] in candidates:
                     summary = row['summary'].splitlines()[0] if row['summary'] else ''
                     db.execute("""UPDATE error_groups SET message=?,stack='',environment='{}',environment_id=NULL,
-                        retired_at=?,retention_reason=? WHERE id=?""", (summary, now, row['status'], row['id']))
+                        retired_at=?,retention_reason=? WHERE id=?""", (summary, now, candidates[row['id']], row['id']))
             result['retired_groups'] = len(candidates)
             result['deleted_environments'] = db.execute("""DELETE FROM error_environments WHERE NOT EXISTS (
                 SELECT 1 FROM error_groups WHERE environment_id=error_environments.key)""").rowcount
-            if candidates:
+            if candidates or result['deleted_reports']:
                 changed(db)
             result['space_after'] = space(db)
             result['duration_ms'] = round((time.monotonic() - started) * 1000)

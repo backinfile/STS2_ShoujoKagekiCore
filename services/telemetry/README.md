@@ -89,11 +89,15 @@ node tools/telemetry/test_web.cjs
 
 ## 旧报错生命周期
 
-普通报错连续 7 天没有有效新上报后淘汰正文，明确忽略的指纹为 3 天。`ERROR_RETENTION_DAYS` 和 `ERROR_IGNORED_RETENTION_DAYS` 可配置为 1 至 3650 天。`last_activity` 使用服务端实际接受新报告或累计次数增长的时间，重复及乱序重试保持原值。历史日志补传从本次有效接收开始计时。客户端 `first_seen`、`last_seen` 保持事件时间含义。
+`ERROR_RETENTION_MODE=age` 按每份报告最后一次事件时间 `last_seen` 清理完整报告，期限由 `ERROR_RETENTION_DAYS` 控制，默认 7 天。同一指纹下分别判断每份报告，巡检标签和保护状态均采用同一期限。指纹最后一次事件也到期且没有未到期报告时，退役该分类并释放活动名额。去重回执和累计统计继续保留。可通过停止清理定时器暂停定时执行。
 
-首次升级先生成 `backups/before-error-retention-*.sqlite3`。旧库缺少计数更新的接收时间，所有既有类别从迁移时起获得完整宽限期。迁移和清理均使用事务，上传、策略导入和清理通过同一 SQLite 写锁串行提交。
+默认 `policy` 模式按巡检策略处理，普通报错连续 7 天没有有效新上报后淘汰正文，明确忽略的指纹为 3 天。`ERROR_RETENTION_DAYS` 和 `ERROR_IGNORED_RETENTION_DAYS` 可配置为 1 至 3650 天。
 
-待处理、待上线核验及待原包核验记录按指纹保留。管理员通过 `--sync-error-policy <policy-file>` 原子导入巡检策略。格式如下。
+`policy` 模式的 `last_activity` 使用服务端实际接受新报告或累计次数增长的时间，重复及乱序重试保持原值。历史日志补传在 `policy` 模式中从本次有效接收开始计时，在 `age` 模式中按报告原有事件时间计时。
+
+首次升级先生成 `backups/before-error-retention-*.sqlite3`。旧库缺少计数更新的接收时间，`policy` 模式下既有类别从迁移时起获得完整宽限期。迁移和清理均使用事务，上传、策略导入和清理通过同一 SQLite 写锁串行提交。
+
+在 `policy` 模式中，待处理、待上线核验及待原包核验记录按指纹保留。管理员通过 `--sync-error-policy <policy-file>` 原子导入巡检策略。格式如下。
 
 ```json
 {
@@ -106,7 +110,7 @@ node tools/telemetry/test_web.cjs
 }
 ```
 
-`status` 支持 `ordinary`、`ignored`、`protected`、`closed`。结案条目记录稳定的 Unix 秒 `closed_at`，按最近服务端活动与结案时间的较晚值，再保留普通报错期限。已保护的映射只能显式结案或继续保护。已结案的时间必须稳定，重新打开时改为保护。缺失或过期策略、未映射指纹、未知活动时间均保留。策略最大有效期 72 小时，Karen 导出器使用成功巡检后 6 小时，保证次日巡检失败时旧忽略策略已经失效。`--suspend-error-retention` 立即使清理策略失效，成功重导入后恢复。
+`status` 支持 `ordinary`、`ignored`、`protected`、`closed`。结案条目记录稳定的 Unix 秒 `closed_at`，按最近服务端活动与结案时间的较晚值，再保留普通报错期限。已保护的映射只能显式结案或继续保护。已结案的时间必须稳定，重新打开时改为保护。缺失或过期策略、未映射指纹、未知活动时间均保留。策略最大有效期 72 小时，Karen 导出器使用成功巡检后 6 小时，保证次日巡检失败时旧忽略策略已经失效。`--suspend-error-retention` 使巡检策略失效，成功重导入后恢复。此命令用于 `policy` 模式。
 
 ```powershell
 python services/telemetry/app.py --prune-errors --dry-run
