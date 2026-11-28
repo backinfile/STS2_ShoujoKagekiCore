@@ -77,6 +77,10 @@
       changeGroupMain(targetGroup,card,oldMain);
     }
     changeGroupMain(group,oldMain,card);
+    if(isCharacterCard(oldMain)&&card.cardPool==='衍生'){
+      oldMain.cardPool='衍生';
+      card.cardPool='角色';
+    }
     return true;
   }
   function cardGroup(data,cardUid,originUid=cardUid,workspaceId){

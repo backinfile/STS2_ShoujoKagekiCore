@@ -66,7 +66,8 @@ test('changing a main with an equivalent knowledge list updates both group recor
     {id:'source',uid:'source',title:'成组设计',mainCardId:'B',mainCardCount:3,grantedCardIds:['A','C'],grantedCardCounts:{A:2,C:4}},
     {id:'target',uid:'target',title:'A',mainCardId:'A',grantedCardIds:['B','C'],grantedCardCounts:{B:5,C:6}},
   ]);
-  assert.deepEqual(updated.cards.map(card=>card.pool),[true,false,true]);
+  assert.deepEqual(updated.cards.map(card=>card.cardPool),['衍生','角色',undefined]);
+  assert.deepEqual(updated.cards.map(card=>card.pool),[false,false,true]);
   assert.equal(domain.cardGroup(updated,'B','B',workspaceId).group.uid,'source');
   assert.equal(domain.setGroupMain(updated,'source','B'),false);
 });

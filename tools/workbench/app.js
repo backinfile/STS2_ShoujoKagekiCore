@@ -18,7 +18,7 @@
   const serviceDisabledKey=mirrorKey+':local-service-disabled',serviceFingerprintKey=mirrorKey+':local-service-fingerprint';
   const {ENTITY_COLLECTIONS:COLLECTIONS,entityList,rootEntity,assignRoot,withoutRewardFlag}=JunnaWorkbenchDomain;
   const isReward=card=>JunnaWorkbenchDomain.isRewardCard(card,seed.workspaceId);
-  const TYPES=['攻击','技能','能力','飞矢','状态','诅咒','任务'],RARITIES=['基础','普通','罕见','稀有','远古','事件','衍生','状态','诅咒','任务'],CARD_POOLS=['角色','无色','事件','衍生','状态','诅咒','任务'];
+  const TYPES=['攻击','技能','飞矢','能力','状态','诅咒','任务'],RARITIES=['基础','普通','罕见','稀有','远古','事件','衍生','状态','诅咒','任务'],CARD_POOLS=['角色','无色','事件','衍生','状态','诅咒','任务'];
   const KINDS=['关键词','扳机','效果','状态','数值','条件','对象','规则','突破'];
   const STYLE_CATEGORIES=['卡牌设计','牌面表述','契合与命名','卡图与提示','工作台与复核','未分类'];
   const LABELS={cards:'卡牌',terms:'词条',mechanisms:'机制',archetypes:'流派',partnerGroups:'知识组',styles:'风格约定',fitPool:'契合',relics:'遗物',powers:'Power',root:'制作台'};
@@ -591,7 +591,7 @@
   function moveCardReserve(key,reserved){const card=find('cards',key);if(!card||card.trashedAt)return;transact((reserved?'移入备用':'移回卡池')+' · '+card.name,d=>{JunnaWorkbenchDomain.moveCards(d,key,reserved?'reserve':'pool');ui.selected=null;});}
   function setKnowledgeMain(groupUid){
     const card=current();if(ui.selected?.collection!=='cards'||!card||card.trashedAt)return;
-    transact('设置为主牌 · '+card.name,d=>{if(!JunnaWorkbenchDomain.setGroupMain(d,groupUid,card.uid))return;ui.selected.cardOrigin=card.uid;ui.selected.cardSlot=card.uid+'::0';});
+    transact('设置为主牌 · '+card.name,d=>{if(!JunnaWorkbenchDomain.setGroupMain(d,groupUid,card.uid))return;ui.selected.cardOrigin=card.uid;ui.selected.cardSlot=card.uid+'::0';knowledgeFaces.set(card.uid,ui.selected.cardSlot);});
   }
   function makeCardIndependent(){
     const card=current();
