@@ -241,7 +241,7 @@
     const costValue=card=>card.cost==='X'?Infinity:Number(card.cost);
     list=list.slice().sort((a,b)=>{
       let result=0;
-      if(ui.sort==='natural')result=RARITIES.indexOf(a.rarity)-RARITIES.indexOf(b.rarity)||costValue(a)-costValue(b)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type);
+      if(ui.sort==='natural')result=RARITIES.indexOf(a.rarity)-RARITIES.indexOf(b.rarity)||TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||costValue(a)-costValue(b);
       else if(ui.sort==='name')result=collator.compare(a.name,b.name);
       else if(ui.sort==='cost')result=costValue(a)-costValue(b);
       else if(ui.sort==='rarity')result=RARITIES.indexOf(a.rarity)-RARITIES.indexOf(b.rarity);
