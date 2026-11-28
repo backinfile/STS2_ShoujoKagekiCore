@@ -591,7 +591,7 @@
   function moveCardReserve(key,reserved){const card=find('cards',key);if(!card||card.trashedAt)return;transact((reserved?'移入备用':'移回卡池')+' · '+card.name,d=>{JunnaWorkbenchDomain.moveCards(d,key,reserved?'reserve':'pool');ui.selected=null;});}
   function setKnowledgeMain(groupUid){
     const card=current();if(ui.selected?.collection!=='cards'||!card||card.trashedAt)return;
-    transact('设置为主牌 · '+card.name,d=>{JunnaWorkbenchDomain.setGroupMain(d,groupUid,card.uid);ui.selected.cardOrigin=card.uid;ui.selected.cardSlot=card.uid+'::0';});
+    transact('设置为主牌 · '+card.name,d=>{if(!JunnaWorkbenchDomain.setGroupMain(d,groupUid,card.uid))return;ui.selected.cardOrigin=card.uid;ui.selected.cardSlot=card.uid+'::0';});
   }
   function makeCardIndependent(){
     const card=current();

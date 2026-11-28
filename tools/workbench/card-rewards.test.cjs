@@ -50,3 +50,23 @@ test('changing the knowledge group main preserves reward eligibility and card co
   });
   assert.deepEqual(updated.cards.map(c=>c.pool),[true,false]);
 });
+
+test('changing a main with an equivalent knowledge list updates both group records',()=>{
+  const data=normalize({
+    cards:[card('A','普通',{cardPool:'角色'}),card('B','普通',{cardPool:'衍生'}),card('C','罕见')],
+    partnerGroups:[
+      {id:'source',uid:'source',title:'成组设计',mainCardId:'A',mainCardCount:2,grantedCardIds:['B','C'],grantedCardCounts:{B:3,C:4}},
+      {id:'target',uid:'target',title:'B',mainCardId:'B',mainCardCount:5,grantedCardIds:['A','C'],grantedCardCounts:{A:1,C:6}},
+    ]
+  });
+
+  assert.equal(domain.setGroupMain(data,'source','B'),true);
+  const updated=normalize(data);
+  assert.deepEqual(updated.partnerGroups,[
+    {id:'source',uid:'source',title:'成组设计',mainCardId:'B',mainCardCount:3,grantedCardIds:['A','C'],grantedCardCounts:{A:2,C:4}},
+    {id:'target',uid:'target',title:'A',mainCardId:'A',grantedCardIds:['B','C'],grantedCardCounts:{B:5,C:6}},
+  ]);
+  assert.deepEqual(updated.cards.map(card=>card.pool),[true,false,true]);
+  assert.equal(domain.cardGroup(updated,'B','B',workspaceId).group.uid,'source');
+  assert.equal(domain.setGroupMain(updated,'source','B'),false);
+});

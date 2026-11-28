@@ -54,25 +54,29 @@
     card.upgradedText=card.upgradedText.replace(leadingKnowledge,'');
   }
   function groupCardCount(group,cardId){return Math.max(1,Math.floor(Number(cardId===group.mainCardId?group.mainCardCount:group.grantedCardCounts?.[cardId])||1));}
+  function changeGroupMain(group,oldMain,card){
+    const ids=[group.mainCardId,...group.grantedCardIds];
+    const counts=Object.fromEntries(ids.map(id=>[id,groupCardCount(group,id)]));
+    group.mainCardId=card.id;group.grantedCardIds=ids.filter(id=>id!==card.id);
+    group.grantedCardCounts=Object.fromEntries(group.grantedCardIds.map(id=>[id,counts[id]]));
+    if(counts[card.id]>1)group.mainCardCount=counts[card.id];else delete group.mainCardCount;
+    if(!group.title||[oldMain.id,oldMain.name].includes(group.title))group.title=card.name;
+  }
   function setGroupMain(data,groupUid,cardUid){
     const group=data.partnerGroups.find(entry=>entry.uid===groupUid),card=data.cards.find(entry=>entry.uid===cardUid);
     if(!group||!card||card.trashedAt)throw Error('请选择组内的知识牌');
-    const ids=[group.mainCardId,...group.grantedCardIds];
     if(group.mainCardId===card.id)return false;
     if(!group.grantedCardIds.includes(card.id))throw Error('此牌不属于该知识组');
     const oldMain=data.cards.find(entry=>entry.id===group.mainCardId);
     if(!oldMain)throw Error('知识组缺少主牌');
     const targetGroup=data.partnerGroups.find(entry=>entry.mainCardId===card.id);
     if(targetGroup){
+      const ids=[group.mainCardId,...group.grantedCardIds];
       const targetIds=new Set([targetGroup.mainCardId,...targetGroup.grantedCardIds]);
       if(targetIds.size!==ids.length||ids.some(id=>!targetIds.has(id)))throw Error('此牌已有自己的关联牌列表');
-      return false;
+      changeGroupMain(targetGroup,card,oldMain);
     }
-    const counts=Object.fromEntries(ids.map(id=>[id,groupCardCount(group,id)]));
-    group.mainCardId=card.id;group.grantedCardIds=ids.filter(id=>id!==card.id);
-    group.grantedCardCounts=Object.fromEntries(group.grantedCardIds.map(id=>[id,counts[id]]));
-    if(counts[card.id]>1)group.mainCardCount=counts[card.id];else delete group.mainCardCount;
-    if(!group.title||[oldMain.id,oldMain.name].includes(group.title))group.title=card.name;
+    changeGroupMain(group,oldMain,card);
     return true;
   }
   function cardGroup(data,cardUid,originUid=cardUid,workspaceId){
