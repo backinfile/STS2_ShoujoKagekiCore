@@ -24,7 +24,7 @@
   const LABELS={cards:'卡牌',terms:'词条',mechanisms:'机制',archetypes:'流派',partnerGroups:'知识组',styles:'风格约定',fitPool:'契合',relics:'遗物',powers:'Power',root:'制作台'};
   const FIELD_LABELS={content:'内容',name:'名称',id:'编号',text:'牌面',upgradedText:'升级牌面',cost:'费用',upgradedCost:'升级费用',turns:'回合数',upgradedTurns:'升级回合数',type:'类型',rarity:'稀有度',cardPool:'卡池',system:'体系',pool:'入池',termIds:'词条',archetypeIds:'流派',keywords:'关键词',definition:'定义',template:'卡面约定',rules:'规则',templates:'描述约定',notes:'备注',role:'卡位',direction:'配合方向',art:'插画',arrowFocus:'箭头聚焦',naming:'出处',partnerCardIds:'知识关系',grantedCardIds:'同组牌',grantedCardCounts:'发放数量',level:'层级',title:'名称',kind:'类别',unit:'单位',systems:'适用体系',sources:'来源',trashedAt:'删除时间',meta:'规则数据'};
   FIELD_LABELS.reservedAt='备用时间';Object.assign(FIELD_LABELS,{category:'分类',mainCardId:'主牌',mainCardCount:'主牌数量',extraHoverTips:'额外悬停提示',knowledgeBackground:'知识背景',theme:'主题',original:'原文',source:'出处',sourceUrl:'来源链接',cardIds:'实装卡牌'});
-  let state=clone(seed),db=null,saveQueue=Promise.resolve(),pending=null,editTimer,toastTimer,fitTimer,searchTimer;
+  let state=clone(seed),db=null,saveQueue=Promise.resolve(),pending=null,editTimer,toastTimer,searchTimer;
   let persistedRecords=new Set(),persistedAssets=new Set(),lastSaveError=null;
   let diskHandle=null,diskFingerprint=null,diskGranted=false,diskConflict=false,diskError=null,diskWriting=false,diskDirty=false,diskSuspended=false,diskQueue=Promise.resolve();
   const blobURLs=new Map();
@@ -37,6 +37,7 @@
     return saved;
   }
   let ui={tab:'cards',relicCategory:'relics',eventCategory:'events',...clone(TAB_FILTER_DEFAULTS),cardPool:defaultCardPool('cards'),fitTheme:'all',fitStatus:'all',powerSystem:'all',powerOrigin:'all',modelSection:'quick',modelRarity:'普通',modelExhaust:false,overviewScope:'cards',overviewAll:false,overviewBy:['rarity','system'],flowScope:'cards',flowRoute:'all',flowOnlyRewards:false,flowDrill:null,selected:null,mechanismFilter:'all',...savedFilters(seed.ui,seed.ui?.tab||'cards')};
+  const {fitCards}=WorkbenchCatalog;
   const mobileLayout=JunnaMobileLayout.create({dom:$,closeInspector:closeEditor,fitCards});
   const flowView=createJunnaRouteStatisticsView({data:()=>state.data,ui:()=>ui,defaults:flowDefaults,workspaceId:seed.workspaceId,dom:$,escape,formatCardText:energyText,table:overviewTable,cardScope:card=>cardTab(card),flush:flushEdit,render:renderAll,transact});
   const modelView=createJunnaCardModelView({data:()=>state.data,ui:()=>ui,dom:$,escape,render:renderAll,cardHTML,fitCards});
@@ -267,45 +268,11 @@
     for(const item of protectedText.values){const targetText=item.upgraded?item.card.upgradedText:item.card.text;value=value.split(item.token).join('<span class="text-gold card-reference" data-card-reference="'+escape(item.card.uid)+'" title="'+escape(item.text+'\n'+targetText)+'">'+escape(item.text)+'</span>');}
     return value;
   }
-  function cardHTML(card,upgraded=ui.upgraded,lazy=false){const type=card.type==='攻击'?'attack':card.type==='能力'?'power':'skill',arrow=card.type==='飞矢',kind=arrow?'stage':type,rarity=card.rarity==='远古'?'ancient':card.rarity==='稀有'?'rare':card.rarity==='罕见'?'uncommon':'common',ancient=rarity==='ancient',cost=upgraded?card.upgradedCost:card.cost,text=upgraded?card.upgradedText:card.text;
-    const layer=(name,id)=>'<img class="native-layer '+name+'" src="'+assetURL(id)+'" alt="" draggable="false" decoding="async"'+(lazy?' loading="lazy"':'')+'>';let layers='';
-    if(ancient){layers+=layer('native-ancient-portrait',card.art)+layer('native-ancient-border','ancient-card-border')+layer('native-ancient-text','ancient-text-'+type)+layer('native-ancient-highlight','card-highlight-ancient')+(arrow?layer('native-arrow-badge','portrait-stage-junna'):'')+layer('native-banner','banner-ancient')+layer('native-ancient-flame','ancient-flame-0');}
-    else{layers+=layer('native-shadow','frame-'+type)+(arrow?'<svg class="native-layer native-arrow-portrait" viewBox="0 0 1456 1080" preserveAspectRatio="none" aria-hidden="true"><image '+(lazy?'data-image-src':'href')+'="'+assetURL(card.art)+'" width="1456" height="1080" preserveAspectRatio="xMidYMid slice" clip-path="url(#junna-arrow-window)"/></svg>':layer('native-portrait',card.art))+layer('native-frame','frame-'+type)+layer('native-class-frame','frame-'+type)+(arrow?layer('native-arrow-portrait-border','portrait-stage-junna'):layer('native-portrait-border','portrait-'+type+'-'+rarity))+layer('native-banner','banner-'+rarity);}
-    return '<div class="game-card '+(ancient?'ancient-card ':'')+(upgraded?'is-upgraded':'')+'" data-type="'+kind+'" data-rarity="'+rarity+'" data-frame="'+type+'" data-hover-card="'+escape(card.uid)+'">'+layers+'<div class="native-title"><span>'+escape(card.name)+(upgraded?'+':'')+'</span></div><div class="native-type" style="--plaque:url(\''+assetURL('plaque-'+rarity)+'\')">'+escape(card.type)+'</div><div class="native-description"><div>'+richText(text,upgraded?card.text:null,upgraded,card)+'</div></div><div class="native-energy '+(upgraded&&cost!==card.cost?'cost-upgraded':'')+'">'+layer('native-energy-art','energy-junna')+'<span>'+escape(cost)+'</span></div>'+(arrow?'<div class="native-arrow-turns '+(upgraded&&card.upgradedTurns!==card.turns?'turns-upgraded':'')+'">'+escape(upgraded?card.upgradedTurns:card.turns)+'</div>':'')+'</div>';
-  }
-  const fittedCards=new WeakMap();let fontGeneration=0;
-  function fitCard(card){
-    for(const image of card.querySelectorAll('[data-image-src]')){image.setAttribute('href',image.dataset.imageSrc);image.removeAttribute('data-image-src');}
-    const width=card.clientWidth;if(!width)return;
-    const title=card.querySelector('.native-title span'),body=card.querySelector('.native-description>div');
-    const key=width+':'+fontGeneration+':'+title.textContent+':'+body.textContent;
-    if(fittedCards.get(card)===key)return;
-    const scale=width/300;title.style.whiteSpace=title.textContent.length>10?'normal':'nowrap';
-    for(const [node,max,min]of [[title,26,11],[body,21,12]]){
-      const overflows=()=>node.scrollHeight>node.parentElement.clientHeight+1||node.scrollWidth>node.parentElement.clientWidth+1;
-      node.style.fontSize=max*scale+'px';if(!overflows())continue;
-      let low=min,high=max-1;
-      while(low<high){const middle=Math.ceil((low+high)/2);node.style.fontSize=middle*scale+'px';if(overflows())high=middle-1;else low=middle;}
-      node.style.fontSize=low*scale+'px';
-    }
-    fittedCards.set(card,key);
-  }
-  const cardFitObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting)fitCard(entry.target);},{rootMargin:'300px'}):null;
-  function fitCards(invalidate=false){
-    if(invalidate)fontGeneration++;
-    cancelAnimationFrame(fitTimer);fitTimer=requestAnimationFrame(()=>{
-      cardFitObserver?.disconnect();
-      const cards=[...document.querySelectorAll('.game-card')],visible=cards.filter(card=>{const bounds=card.getBoundingClientRect();return bounds.width&&bounds.bottom>=-300&&bounds.top<=innerHeight+300&&bounds.right>=0&&bounds.left<=innerWidth;});
-      if(cardFitObserver){for(const card of cards)cardFitObserver.observe(card);for(const card of visible)fitCard(card);}
-      else for(const card of cards)fitCard(card);
-    });
+  function cardHTML(card,upgraded=ui.upgraded,lazy=false){
+    return WorkbenchCatalog.cardFace(card,upgraded,lazy,{assetURL,richText});
   }
   function filterButtons(label,key,values){
-    const buttons=[{value:'all',label:'全部'},...values].map(option=>{
-      const value=typeof option==='object'?option.value:option,name=typeof option==='object'?option.label:option;
-      return '<button type="button" class="filter-option" data-filter="'+key+'" data-filter-value="'+escape(value)+'" '+JunnaFilters.attributes(ui[key],String(value),name)+'>'+escape(name)+'</button>';
-    });
-    return '<fieldset class="field filter-group" data-filter-group="'+key+'"><legend class="field-label">'+label+'</legend><div class="filter-options">'+buttons.join('')+'</div></fieldset>';
+    return WorkbenchCatalog.filterButtons(label,key,values,ui[key]);
   }
   function arrowTurnOptions(){
     const {included,excluded}=JunnaFilters.read(ui.turns),values=new Set([...included,...excluded]);
@@ -393,10 +360,7 @@
     focus.focus({preventScroll:true});node.scrollIntoView({block:'start'});
   }
   const CARD_SORTS=[{value:'natural',label:'自然排序'},{value:'id',label:'编号'},{value:'name',label:'名称'},{value:'cost',label:'费用'},{value:'rarity',label:'稀有度'},{value:'type',label:'类型'},{value:'turns',label:'回合数'},{value:'updated',label:'最近编辑'}];
-  function sortControls(){
-    const select='<select class="mobile-sort-select" data-sort-select aria-label="排序">'+CARD_SORTS.map(option=>'<option value="'+option.value+'"'+(ui.sort===option.value?' selected':'')+'>'+option.label+'</option>').join('')+'</select>';
-    return '<div class="sort-controls" role="group" aria-label="排序"><span class="sort-label">排序</span>'+select+CARD_SORTS.map(option=>'<button type="button" class="filter-option sort-option" data-sort-key="'+option.value+'" aria-pressed="'+(ui.sort===option.value)+'">'+option.label+'</button>').join('')+'<button type="button" class="filter-option sort-option" data-sort-direction aria-pressed="'+ui.descending+'" aria-label="排序方向：'+(ui.descending?'降序':'升序')+'"><span aria-hidden="true">'+(ui.descending?'↓':'↑')+'</span><span class="sort-direction-label">'+(ui.descending?'降序':'升序')+'</span></button></div>';
-  }
+  function sortControls(){return WorkbenchCatalog.sortControls(ui,CARD_SORTS);}
   function changeSort(event){
     const select=event.type==='change'?event.target.closest('[data-sort-select]'):null;
     const button=event.target.closest('[data-sort-key],[data-sort-direction]');if(!select&&!button)return false;

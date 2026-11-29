@@ -11,10 +11,11 @@ for(const mod of require('../mods.cjs').mods){
   const relative=mod.id==='junna'?'':path.join('mods',mod.id),pub=path.join(out,'public',relative),editor=path.join(out,relative);
   if(mod.readOnly){
     fs.mkdirSync(pub,{recursive:true});fs.mkdirSync(editor,{recursive:true});
-    const {buildNativePage}=require('../native-page.cjs');
-    fs.writeFileSync(path.join(pub,'index.html'),buildNativePage({directory:pub}));
+    const {buildNativePage,nativeAssets}=require('../native-page.cjs');
+    const assets=nativeAssets(pub);
+    fs.writeFileSync(path.join(pub,'index.html'),buildNativePage({directory:pub,assets}));
     fs.copyFileSync(path.join(source,'native-game.json'),path.join(pub,'snapshot.json'));
-    fs.writeFileSync(path.join(editor,'editor.html'),buildNativePage({directory:pub,editorPrefix:config.prefix}));
+    fs.writeFileSync(path.join(editor,'editor.html'),buildNativePage({directory:pub,assets,editorPrefix:config.prefix}));
     fs.copyFileSync(path.join(pub,'index.html'),path.join(editor,'public-template.html'));
     fs.cpSync(path.join(pub,'assets'),path.join(out,'public/assets'),{recursive:true});continue;
   }

@@ -24,21 +24,7 @@ const state = {
 };
 fs.mkdirSync(path.join(out, 'assets'), {recursive: true});
 const assets = {...json(path.join(here, 'assets.json')), ...original.assets};
-const assetFiles = new Set();
-for (const [id, value] of Object.entries(assets)) {
-  if (value.startsWith('/assets/')) {
-    assetFiles.add(path.basename(value));
-    assets[id] = value;
-    continue;
-  }
-  const match = /^data:([^;,]+);base64,([\s\S]+)$/.exec(value);
-  if (!match) throw Error('Unsupported asset: ' + id);
-  const bytes = Buffer.from(match[2], 'base64');
-  const ext = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','image/svg+xml':'svg','font/woff2':'woff2','font/woff':'woff','font/ttf':'ttf','application/font-woff':'woff','application/octet-stream':'bin'}[match[1]] || 'bin';
-  const name = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 24) + '.' + ext;
-  fs.writeFileSync(path.join(out, 'assets', name), bytes);
-  assetFiles.add(name); assets[id] = '/assets/' + name;
-}
+const assetFiles = require('./write-assets.cjs').writeAssets(assets,out);
 let app = read('app.js');
 function replaceOnce(before, after) {
   if (!app.includes(before)) throw Error('Read-only build anchor missing: ' + before.slice(0, 80));
@@ -67,7 +53,7 @@ app = app.replace(/  try\{oldDraftKey=sessionStorage[^\n]+\n/, '');
 app = app.replace(/  async function connectLocalService\(\)\{[\s\S]*?\n  \}/, '  async function connectLocalService(){return false;}');
 app = app.replace(/  async function saveHTML\(\)\{[\s\S]*?(?=  function imageDataURL)/, '  async function saveHTML(){}\n');
 const guard = read('readonly-view.js');
-const sources = ['workbench-domain.js','mod-switcher.js','filter-state.js','arrow-focus.js','energy-wording.js','card-reference-wording.js','effect-statistics.js','route-statistics.js','route-statistics-view.js','pool-reference.js','native-card-pools.js','native-pool-comparison.js','card-model-view.js','fit-pool-view.js','event-view.js','potion-view.js','relic-view.js','power-view.js','card-hover-tips.js','initial-config.js','mobile-layout.js'].map(read);
+const sources = ['workbench-domain.js','mod-switcher.js','filter-state.js','catalog-view.js','arrow-focus.js','energy-wording.js','card-reference-wording.js','effect-statistics.js','route-statistics.js','route-statistics-view.js','pool-reference.js','native-card-pools.js','native-pool-comparison.js','card-model-view.js','fit-pool-view.js','event-view.js','potion-view.js','relic-view.js','power-view.js','card-hover-tips.js','initial-config.js','mobile-layout.js'].map(read);
 const script = [guard, read('pwa.js'), ...sources, app].join('\n');
 new vm.Script(script);
 const css = ['workbench.css','card-model.css','fit-pool.css','relic.css','power.css','card-hover-tips.css','readonly.css','initial-config.css','mobile.css','mod-switcher.css'].map(read).join('\n').replaceAll('__REGULAR_FONT__', assets['game-regular']).replaceAll('__BOLD_FONT__', assets['game-bold']);

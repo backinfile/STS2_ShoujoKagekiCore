@@ -24,7 +24,7 @@ app=app.replace(before,'c.baseURL===location.origin+location.pathname.replace(/\
 let transport=read('mcp-web-client.js');
 transport=transport.replace('knownAssets=new Set()','knownAssets=new Set(Object.keys(getAssets()))')
   .replace('includeAssets:initial','includeAssets:false').replace('if(!initial&&missing.length)','if(missing.length)');
-const script=['workbench-domain.js','mod-switcher.js','filter-state.js','pwa.js','arrow-focus.js','energy-wording.js','card-reference-wording.js','effect-statistics.js','route-statistics.js','route-statistics-view.js','pool-reference.js','native-card-pools.js','native-pool-comparison.js','card-model-view.js','fit-pool-view.js','event-view.js','potion-view.js','relic-view.js','power-view.js','card-hover-tips.js','initial-config.js','mobile-layout.js'].map(read).concat(transport,app).join('\n');
+const script=['workbench-domain.js','mod-switcher.js','filter-state.js','catalog-view.js','pwa.js','arrow-focus.js','energy-wording.js','card-reference-wording.js','effect-statistics.js','route-statistics.js','route-statistics-view.js','pool-reference.js','native-card-pools.js','native-pool-comparison.js','card-model-view.js','fit-pool-view.js','event-view.js','potion-view.js','relic-view.js','power-view.js','card-hover-tips.js','initial-config.js','mobile-layout.js'].map(read).concat(transport,app).join('\n');
 new vm.Script(script);
 const css=['workbench.css','card-model.css','fit-pool.css','relic.css','power.css','card-hover-tips.css','initial-config.css','mobile.css','mod-switcher.css'].map(read).join('\n').replaceAll('__REGULAR_FONT__',assets['game-regular']).replaceAll('__BOLD_FONT__',assets['game-bold']);
 const inline=(id,value)=>'<script id="'+id+'" type="application/json">'+safe(value)+'</script>';

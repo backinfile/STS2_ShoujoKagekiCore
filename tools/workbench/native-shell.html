@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark"><title>少女歌剧工作台 · 游戏本体</title><!--STYLE-->
+</head>
+<body class="readonly">
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><img id="brand-icon" alt=""><span>少女歌剧工作台</span></div>
+    <!--MOD_SWITCHER-->
+    <nav class="tabs" role="tablist" aria-label="游戏本体">
+      <button role="tab" id="tab-cards" data-tab="cards" aria-selected="true">卡池</button>
+      <button role="tab" id="tab-relics" data-tab="relics" aria-selected="false">遗物</button>
+      <button role="tab" id="tab-ancients" data-tab="ancients" aria-selected="false">先古之民</button>
+    </nav>
+    <span class="readonly-status" id="native-version">只读</span>
+  </header>
+  <div class="body-layout" id="body-layout">
+    <aside class="sidebar" id="sidebar" aria-label="分类与筛选"></aside>
+    <main class="workspace" id="workspace">
+      <div class="page-header">
+        <div><h1 id="page-title">卡池</h1><span class="result-count" id="result-count" role="status"></span></div>
+        <div class="mobile-controls">
+          <button class="button" id="mobile-filters-button" aria-haspopup="dialog" aria-controls="mobile-filters-dialog" aria-expanded="false">筛选</button>
+          <button class="button" id="mobile-inspector-button" aria-haspopup="dialog" aria-controls="mobile-inspector-dialog" aria-expanded="false" disabled>详情</button>
+        </div>
+        <div class="page-actions" id="page-actions"></div>
+      </div>
+      <div class="work-area" id="work-area" role="tabpanel" aria-labelledby="tab-cards"></div>
+    </main>
+    <aside class="inspector" id="inspector" aria-label="详情" hidden>
+      <div class="inspector-header"><h2 id="inspector-title">详情</h2><button class="icon-btn" id="close-inspector" aria-label="关闭详情" hidden>×</button></div>
+      <div class="preview" id="preview"></div><div id="editor-form"></div>
+    </aside>
+  </div>
+</div>
+<dialog id="mobile-filters-dialog" class="mobile-panel-dialog" aria-labelledby="mobile-filters-title">
+  <div class="dialog-head"><h2 id="mobile-filters-title">筛选</h2><button class="icon-btn" id="mobile-close-filters" aria-label="关闭筛选">×</button></div>
+</dialog>
+<dialog id="mobile-inspector-dialog" class="mobile-panel-dialog" aria-label="详情">
+  <button class="icon-btn mobile-panel-close" id="mobile-close-inspector" aria-label="关闭详情">×</button>
+</dialog>
+<script id="native-data" type="application/json" data-src="/mods/sts2/snapshot.json">{}</script>
+<!--ASSETS--><!--APP-->
+</body></html>

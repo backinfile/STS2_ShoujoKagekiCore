@@ -23,3 +23,5 @@ py tools/workbench/import-native-game.py --game-dir <所选版本游戏目录> -
 native-rules.json 维护出现规则、三个选项池及条件。更新版本时对照同版本 ModelDb、ActModel、RunManager、UnlockState、AncientEventModel、各先古之民和相关遗物实现重新核对，然后更新 gameVersion。导入器要求版本、中文语言、程序集摘要相符，并生成 native-game.json 与 native-provenance.json。规则中的遗物名称引用从本体中文本地化解析，附魔沿用本体译名。
 
 发布前运行 workspace-registry.test.cjs，核对每位先古之民恰有三个选项池、候选引用完整、共用池可重复显示及全部写路径被拒绝。再通过本体页核对能量、星星、基础与升级费用和选项池布局。
+
+本体页使用同版本游戏的卡图、遗物图标与能量图标。更新快照后运行 `python tools/workbench/import-native-art.py <所选版本游戏目录>` 重新生成 `native-art.json`。构建工作台时，图片按内容哈希发布到共享资源目录。

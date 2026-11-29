@@ -10,10 +10,10 @@
     const filtersButton = dom('mobile-filters-button');
     const inspectorButton = dom('mobile-inspector-button');
     const actionMenu = document.querySelector('.global-actions .menu');
-    const menuItems = actionMenu.querySelector('.menu-items');
-    const menuSummary = actionMenu.querySelector('summary');
-    const firstFileAction = menuItems.firstElementChild;
-    const secondaryActions = ['undo', 'redo', 'history-button'].map(id => {
+    const menuItems = actionMenu?.querySelector('.menu-items');
+    const menuSummary = actionMenu?.querySelector('summary');
+    const firstFileAction = menuItems?.firstElementChild;
+    const secondaryActions = (actionMenu ? ['undo', 'redo', 'history-button'] : []).map(id => {
       const button = dom(id);
       const anchor = document.createComment(id + ' position');
       button.before(anchor);
@@ -35,7 +35,7 @@
         } else if (button.parentElement !== anchor.parentElement) anchor.after(button);
       }
       const label = narrowScreen.matches ? '操作' : '文件';
-      if (menuSummary.textContent !== label) menuSummary.textContent = label;
+      if (menuSummary && menuSummary.textContent !== label) menuSummary.textContent = label;
     }
 
     function scrollToTop() {
