@@ -1,6 +1,6 @@
 .topbar .readonly-status { margin-left: auto; }
 [hidden] { display: none !important; }
-.body-layout:has(> .inspector[hidden]) { grid-template-columns: 206px minmax(0, 1fr); }
+.body-layout:has(> .inspector[hidden]):has(.work-area:not([aria-labelledby="tab-cards"])) { grid-template-columns: 206px minmax(0, 1fr); }
 [data-filter-group=owner] .filter-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
 [data-filter-group=owner] .filter-option { white-space: normal; }
 .native-class-frame { filter: sepia(.65) saturate(.7); }
