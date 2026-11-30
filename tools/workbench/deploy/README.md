@@ -34,7 +34,15 @@
 ## 验证与切换
 
 1. 使用 SQLite backup 从运行主台生成隔离副本；为隔离服务使用独立端口、连接配置、状态目录和 Web 目录，验证三个页面、各 Mod 的保存、请求重试、版本冲突与快照发布。
-2. 校验上传包 SHA256，将 public/assets 合入共享资产目录，保证服务用户能够写入状态和 Web 目录；程序文件由部署用户持有，私有配置限制为服务组可读。
+2. 校验上传包 SHA256，将 `public/assets` 合入共享资产目录。每次合入后，在切换程序前执行以下命令。将 `web` 设为实际的 Web 根目录。服务以 `www-data` 身份在 `assets` 内创建临时卡图并原子改名，需要该目录的写入和搜索权限。
+
+   ```sh
+   web='<workbench-web-directory>'
+   sudo install -d -o root -g www-data -m 0770 -- "$web/assets"
+   sudo -u www-data sh -eu -c 'probe=$(mktemp "$1/.write-check-XXXXXXXX") && rm -- "$probe"' sh "$web/assets"
+   ```
+
+   状态目录和 Web 根目录也需允许服务用户写入。程序文件由部署用户持有，私有配置限制为服务组可读。
 3. 停止原服务，在同一窗口备份最新 SQLite，并记录主台各表内容摘要、当前程序链接和公开快照链接。
 4. 原子切换程序链接，安装本目录的同名 systemd 单元，重启原服务。首次启动只为缺失的 Core、Karen 数据库建立空工作区；缺失或错误的 Junna 数据库会拒绝启动。
 5. 核对公开三个入口、编辑页、各工作区 MCP、无效令牌拒绝、主台条目版本、历史与回执摘要。公开发布进程会读取当前数据库，按 revision 原子更新整组快照。
