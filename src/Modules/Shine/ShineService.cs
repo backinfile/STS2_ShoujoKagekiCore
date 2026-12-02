@@ -300,8 +300,9 @@ public sealed partial class ShineService : IShineService, ICoreModule
     private static CardModel EmptyShellFor(CardModel source, string path)
     {
         ReportRetainedDeckCard(source, DeckObservation.Copy, path);
-        var shell = (CardModel)ModelDb.Card<CoreEmptyShell>().MutableClone();
+        var shell = (CoreEmptyShell)ModelDb.Card<CoreEmptyShell>().MutableClone();
         shell.Owner = source.Owner;
+        shell.FromDepletedCopy = true;
         return shell;
     }
     internal static bool ShouldDeferResultMove(CardModel card)
