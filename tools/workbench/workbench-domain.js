@@ -144,6 +144,7 @@
       if(c.type==='\u7bad\u77e2')c.type='飞矢';
       if(c.type==='\u661f\u77e2')c.type='飞矢';
       if(c.type==='言葉')c.type='飞矢';
+      if(c.multiplayerOnly!==undefined&&typeof c.multiplayerOnly!=='boolean')throw Error('联机牌标记无效：'+c.id);
       if(c.cardPool!==undefined&&!CARD_POOLS.includes(c.cardPool))throw Error('卡池无效：'+c.id);
       c.name=String(c.name||'未命名');c.text=String(c.text??'');c.upgradedText=String(c.upgradedText??c.text);c.type=TYPES.includes(c.type)?c.type:'技能';c.cost=String(c.cost).toUpperCase()==='X'?'X':Math.max(0,Math.floor(Number(c.cost)||0));c.upgradedCost=String(c.upgradedCost??c.cost).toUpperCase()==='X'?'X':Math.max(0,Math.floor(Number(c.upgradedCost??c.cost)||0));c.turns=c.type==='飞矢'?(String(c.turns).trim().toUpperCase()==='X'?'X':Math.max(0,Math.floor(Number(c.turns)||0))):null;c.upgradedTurns=c.type==='飞矢'?(String(c.upgradedTurns??c.turns).trim().toUpperCase()==='X'?'X':Math.max(0,Math.floor(Number(c.upgradedTurns??c.turns)||0))):null;
       if(c.type==='飞矢'){const subtype=c.arrowSubtype??seed.data.cards.find(entry=>entry.id===c.id)?.arrowSubtype??'技能';if(!['攻击','技能','能力'].includes(subtype))throw Error('飞矢子类型无效：'+c.id);c.arrowSubtype=subtype;}

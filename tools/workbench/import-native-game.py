@@ -53,6 +53,7 @@ def main():
     owners = {'ironclad':'铁甲战士','silent':'静默猎手','defect':'故障机器人','necrobinder':'亡灵契约师','regent':'储君','fool':'愚人','colorless':'无色','curse':'诅咒','status':'状态','event':'事件','token':'衍生','quest':'任务','deprived':'特殊'}
     types={'Attack':'攻击','Skill':'技能','Power':'能力','Status':'状态','Curse':'诅咒','Quest':'任务'}
     rarities={'Basic':'基础','Common':'普通','Uncommon':'罕见','Rare':'稀有','Ancient':'先古','Event':'事件','Token':'衍生','Status':'状态','Curse':'诅咒','Quest':'任务','Starter':'初始','Shop':'商店','Special':'特殊','Unknown':'特殊'}
+    multiplayer_only = re.compile(r'\boverride\s+CardMultiplayerConstraint\s+MultiplayerConstraint\s*=>\s*CardMultiplayerConstraint\.MultiplayerOnly\s*;')
     cards=[]
     source_files=[]
     for file in sorted(card_parser.CARDS_DIR.glob('*.cs')):
@@ -79,7 +80,10 @@ def main():
             if upgrades.get('add_'+k.lower()) and label not in upgraded_keywords:upgraded_keywords.append(label)
         # Keep native keyword metadata separately instead of rewriting localized card text.
         owner=card['color']
-        cards.append({'uid':'native-card-'+card['id'],'id':card['id'],'name':name,'type':types.get(card['type'],card['type']),'rarity':rarities.get(card['rarity'],card['rarity']),'owner':owners.get(owner,owner),'ownerId':owner,'cost':'X' if card['is_x_cost'] else card['cost'],'starCost':'X' if card['is_x_star_cost'] else card['star_cost'],'upgradedCost':'X' if card['is_x_cost'] else upgrades.get('cost',card['cost']),'text':text,'upgradedText':upgraded,'keywords':keywords,'upgradedKeywords':upgraded_keywords,'relatedCardIds':card.get('spawns_cards') or [],'sourceFile':'Models/Cards/'+file.name,'descriptionTemplate':card['description_raw']})
+        card_data={'uid':'native-card-'+card['id'],'id':card['id'],'name':name,'type':types.get(card['type'],card['type']),'rarity':rarities.get(card['rarity'],card['rarity']),'owner':owners.get(owner,owner),'ownerId':owner,'cost':'X' if card['is_x_cost'] else card['cost'],'starCost':'X' if card['is_x_star_cost'] else card['star_cost'],'upgradedCost':'X' if card['is_x_cost'] else upgrades.get('cost',card['cost']),'text':text,'upgradedText':upgraded,'keywords':keywords,'upgradedKeywords':upgraded_keywords,'relatedCardIds':card.get('spawns_cards') or [],'sourceFile':'Models/Cards/'+file.name,'descriptionTemplate':card['description_raw']}
+        if multiplayer_only.search(file.read_text(encoding='utf-8')):
+            card_data['multiplayerOnly'] = True
+        cards.append(card_data)
     # Text, costs, titles, keywords and upgrades come from native model formatting.
     for card in cards:
         actual=native_cards[card['id']]
@@ -135,7 +139,7 @@ def main():
     source_files.extend(source/f for f in facts)
     source_files.extend((source/'MegaCrit.Sts2.Core.Models.Acts').glob('*.cs'))
     sources={str(f.relative_to(source)).replace('MegaCrit.Sts2.Core.',''):hashlib.sha256(f.read_bytes()).hexdigest()for f in source_files}
-    bundle={'schemaVersion':1,'workspaceId':'sts2-native-reference-v1','revision':113000,'data':{'title':'游戏本体','cards':cards,'meta':{'relics':relics,'nativeSource':{'gameVersion':release['version'],'commit':release['commit'],'locale':'zhs','assemblySHA256':assembly_hash,'textSource':'Native CardModel and RelicModel formatting','runtimeExportSHA256':hashlib.sha256(args.runtime_export.read_bytes()).hexdigest(),'sourceSHA256':hashlib.sha256(json.dumps(sources,sort_keys=True).encode()).hexdigest()},'ancientRules':rules['commonRules']},'ancients':ancients},'assets':{},'history':[],'undoStack':[],'redoStack':[]}
+    bundle={'schemaVersion':1,'workspaceId':'sts2-native-reference-v1','revision':113001,'data':{'title':'游戏本体','cards':cards,'meta':{'relics':relics,'nativeSource':{'gameVersion':release['version'],'commit':release['commit'],'locale':'zhs','assemblySHA256':assembly_hash,'textSource':'Native CardModel and RelicModel formatting','runtimeExportSHA256':hashlib.sha256(args.runtime_export.read_bytes()).hexdigest(),'sourceSHA256':hashlib.sha256(json.dumps(sources,sort_keys=True).encode()).hexdigest()},'ancientRules':rules['commonRules']},'ancients':ancients},'assets':{},'history':[],'undoStack':[],'redoStack':[]}
     args.output.write_text(json.dumps(bundle,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     args.output.with_name('native-provenance.json').write_text(json.dumps({'version':release['version'],'locale':'zhs','files':sources},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps({'cards':len(cards),'relics':len(relics),'ancients':len(ancients),'version':release['version']},ensure_ascii=False))

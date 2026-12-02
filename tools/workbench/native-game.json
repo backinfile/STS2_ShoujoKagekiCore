@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "workspaceId": "sts2-native-reference-v1",
-  "revision": 113000,
+  "revision": 113001,
   "data": {
     "title": "游戏本体",
     "cards": [
@@ -879,6 +879,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/BeaconOfHope.cs",
         "descriptionTemplate": "每当你在你的回合获得[gold]格挡[/gold]时，其他玩家获得相应一半的[gold]格挡[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -1001,6 +1002,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/BelieveInYou.cs",
         "descriptionTemplate": "另一名玩家获得{Energy:energyIcons()}。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -1136,6 +1138,7 @@
         ],
         "sourceFile": "Models/Cards/BladeSymphony.cs",
         "descriptionTemplate": "将{Cards:diff()}张[gold]小刀[/gold]加入所有玩家的[gold]手牌[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -1156,6 +1159,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Blaze.cs",
         "descriptionTemplate": "给予另一名玩家{StrengthPower:diff()}点[gold]力量[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -1951,6 +1955,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Cacophony.cs",
         "descriptionTemplate": "所有玩家每抽{Cards:diff()}张牌，就对随机一名敌人造成{Damage:diff()}点伤害。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -2696,6 +2701,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Compost.cs",
         "descriptionTemplate": "当有敌人死亡时，所有玩家获得{Energy:energyIcons()}。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -2716,6 +2722,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Concoct.cs",
         "descriptionTemplate": "选择另一名玩家，他在本回合内造成未被格挡的伤害时，给予{ConcoctPower:diff()}层[gold]中毒[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -2776,6 +2783,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Constellation.cs",
         "descriptionTemplate": "使另一名玩家抽{Cards:diff()}张牌，获得{Energy:energyIcons()}，并获得{Block:diff()} 点[gold]格挡[/gold]",
+        "multiplayerOnly": true,
         "upgradedStarCost": 2
       },
       {
@@ -2876,6 +2884,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Coordinate.cs",
         "descriptionTemplate": "在本回合给予其他玩家{StrengthPower:diff()}点[gold]力量[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -2976,6 +2985,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/CoveringFire.cs",
         "descriptionTemplate": "每当你[gold]发射[/gold]时，盟友获得{CoveringFirePower:diff()}点[gold]格挡[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -3828,6 +3838,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/DemonicShield.cs",
         "descriptionTemplate": "失去{HpLoss:diff()}点生命。\n给予另一位玩家你当前[gold]格挡[/gold]值的[gold]格挡[/gold]。{InCombat:\n（给予{CalculatedBlock:diff()}点[gold]格挡[/gold]）|}",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -4472,6 +4483,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/EnergySurge.cs",
         "descriptionTemplate": "所有玩家获得{Energy:energyIcons()}。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -4558,6 +4570,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Enrapture.cs",
         "descriptionTemplate": "给另一名玩家{VigorPower:diff()}点[gold]活力[/gold]和{StretchPower:diff()}点[gold]拉伸[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -4582,6 +4595,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Ensemble.cs",
         "descriptionTemplate": "接下来{Cards:choose(1):1张|{:diff()}张}其他玩家打出的牌可以免费打出。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -4920,6 +4934,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Fade.cs",
         "descriptionTemplate": "另一名玩家在本回合获得{DexterityPower:diff()}点[gold]敏捷[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -5296,6 +5311,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Flanking.cs",
         "descriptionTemplate": "一名敌人在本回合受到的来自其他玩家的攻击伤害翻倍。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -5730,6 +5746,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/GangUp.cs",
         "descriptionTemplate": "造成{CalculatedDamage:diff()}点伤害。\n本回合其他玩家每攻击过一次该敌人，该牌造成的伤害就额外增加{ExtraDamage:diff()}点。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -5900,6 +5917,7 @@
         ],
         "sourceFile": "Models/Cards/GlimpseBeyond.cs",
         "descriptionTemplate": "在所有玩家的[gold]抽牌堆[/gold]中加入{Cards:diff()}张[gold]灵魂[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -6246,6 +6264,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/HammerTime.cs",
         "descriptionTemplate": "每当你[gold]铸造[/gold]时，所有盟友也都[gold]铸造[/gold]相同的数值。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -6590,6 +6609,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Hibernate.cs",
         "descriptionTemplate": "在本回合，你的[gold]冰霜充能球[/gold]会给予所有玩家[gold]格挡[/gold]。\n生成{Repeat:diff()}个[gold]冰霜充能球[/gold]",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -6820,6 +6840,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/HuddleUp.cs",
         "descriptionTemplate": "所有玩家抽{Cards:diff()}张牌。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -6902,6 +6923,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Ignition.cs",
         "descriptionTemplate": "使另一名玩家[gold]生成[/gold][gold]等离子[/gold]充能球。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -6926,6 +6948,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/ImitationLearning.cs",
         "descriptionTemplate": "选择另一名玩家。\n该玩家下{ImitationLearningPower:diff()}次打出能力牌时，你打出一张该牌的复制品。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -7126,6 +7149,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Intercept.cs",
         "descriptionTemplate": "获得{Block:diff()}点[gold]格挡[/gold]。\n将本回合所有要对另一名玩家发起的攻击转移到你的身上。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -7548,6 +7572,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Knockdown.cs",
         "descriptionTemplate": "造成{Damage:diff()}点伤害。\n该敌人在本回合受到的来自其他玩家的伤害变为{IfUpgraded:show:三倍|两倍}。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -7634,6 +7659,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Largesse.cs",
         "descriptionTemplate": "将一张随机的{IfUpgraded:show:[gold]升级过的[/gold]}无色牌添加到一位其他玩家的[gold]手牌[/gold]中。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -7696,6 +7722,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/LegionOfBone.cs",
         "descriptionTemplate": "所有玩家[gold]召唤[/gold]{Summon:diff()}。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -7760,6 +7787,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Lift.cs",
         "descriptionTemplate": "给另一名玩家{Block:diff()}点[gold]格挡[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -8268,6 +8296,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Midnight.cs",
         "descriptionTemplate": "造成{Damage:diff()}点伤害。\n本场战斗，任何人每[gold]消耗[/gold]过一张牌，这张牌的{energyPrefix:energyIcons(1)}耗能减少1。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -8334,6 +8363,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Mimic.cs",
         "descriptionTemplate": "获得等同于另一位玩家[gold]格挡[/gold]值的[gold]格挡[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -9122,6 +9152,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/OneForAll.cs",
         "descriptionTemplate": "所有人的0{energyPrefix:energyIcons(1)}费攻击牌额外造成{OneForAllPower:diff()}点伤害。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -9222,6 +9253,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Outrage.cs",
         "descriptionTemplate": "造成{Damage:diff()}点伤害。\n在所有人的[gold]弃牌堆[/gold]中加入一张此牌的复制品。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -9620,6 +9652,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Plot.cs",
         "descriptionTemplate": "下一回合，所有玩家抽{Cards:diff()}张牌。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -10273,6 +10306,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Rally.cs",
         "descriptionTemplate": "所有玩家获得{Block:diff()}点[gold]格挡[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -11244,6 +11278,7 @@
         ],
         "sourceFile": "Models/Cards/SelfDeprecate.cs",
         "descriptionTemplate": "在你的[gold]手牌[/gold]中加入{Sadness:choose(1):一张|{:diff()}}张[gold]悲伤[/gold]。\n在所有盟友的[gold]手牌[/gold]中加入{Joy:diff()}张[gold]喜悦[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -11954,6 +11989,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Sneaky.cs",
         "descriptionTemplate": "每当其他玩家攻击一名敌人时，获得{SneakyPower:diff()}点[gold]格挡[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -12088,6 +12124,7 @@
         ],
         "sourceFile": "Models/Cards/Soulbound.cs",
         "descriptionTemplate": "选择一名盟友。\n每当你生成一张[gold]灵魂[/gold]时，将一张[gold]灵魂[/gold]，添加到其[gold]抽牌堆[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -13120,6 +13157,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/TagTeam.cs",
         "descriptionTemplate": "造成{Damage:diff()}点伤害。\n其他玩家的下一张攻击牌将在该名敌人身上额外生效一次。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -13140,6 +13178,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Tank.cs",
         "descriptionTemplate": "受到敌人的伤害增加{DamageIncrease:percentMore()}%。\n盟友受到敌人的伤害减少{DamageDecrease:percentLess()}%。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -13284,6 +13323,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/TheBall.cs",
         "descriptionTemplate": "造成{Damage:diff()}点伤害。\n将这张牌在本场战斗中的伤害增加{Increase:diff()}，然后将其交给一名随机盟友。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -14220,6 +14260,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Tutor.cs",
         "descriptionTemplate": "另一名玩家选择其[gold]抽牌堆[/gold]中的一张牌放入其[gold]手牌[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -14344,6 +14385,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Underworld.cs",
         "descriptionTemplate": "每当其他玩家在本回合造成攻击伤害时，给予敌人相等的[gold]灾厄[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {
@@ -15238,6 +15280,7 @@
         "relatedCardIds": [],
         "sourceFile": "Models/Cards/Yoga.cs",
         "descriptionTemplate": "所有玩家获得{StretchPower:diff()}点[gold]拉伸[/gold]。",
+        "multiplayerOnly": true,
         "upgradedStarCost": null
       },
       {

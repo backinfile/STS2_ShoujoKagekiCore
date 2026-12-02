@@ -14,7 +14,7 @@ dotnet build tools/workbench/native-export/NativeExport.csproj -c Release -p:Gam
 
 ## 元数据、出现规则与三个选项池
 
-用 ILSpy 将同版本 sts2.dll 反编译到忽略目录。import-native-game.py 复用本仓库的 PCK 校验读取器，并调用本地 spire-codex 的模型解析器取得卡池、关联牌与先古遗物引用；文本与费用由原生导出覆盖。
+用 ILSpy 将同版本 sts2.dll 反编译到忽略目录。import-native-game.py 复用本仓库的 PCK 校验读取器，并调用本地 spire-codex 的模型解析器取得卡池、关联牌与先古遗物引用；文本与费用由原生导出覆盖。联机牌标记取自模型的 MultiplayerConstraint.MultiplayerOnly。
 
 ~~~powershell
 py tools/workbench/import-native-game.py --game-dir <所选版本游戏目录> --decompiled <反编译目录> --parser-dir <本体模型解析工具目录> --runtime-export <原生导出JSON>

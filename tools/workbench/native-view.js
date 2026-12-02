@@ -30,7 +30,7 @@
   const sorts = [['natural','自然排序'],['id','编号'],['name','名称'],['cost','费用'],['rarity','稀有度'],['type','类型']]
     .map(([value,label]) => ({value,label}));
   const keywords = [...new Set(data.cards.flatMap(card => [...card.keywords, ...card.upgradedKeywords]))];
-  const filterKeys = {cards:['owner','cardPool','type','rarity','cost','term'], relics:['owner','rarity'], ancients:[]};
+  const filterKeys = {cards:['owner','cardPool','multiplayerOnly','type','rarity','cost','term'], relics:['owner','rarity'], ancients:[]};
   const collator = new Intl.Collator('zh-CN',{numeric:true});
   const fresh = () => ({search:'', sort:'natural', descending:false, upgraded:false});
   const tabs = Object.fromEntries(Object.keys(collections).map(key => [key, fresh()]));
@@ -77,7 +77,8 @@
     if (!match('owner',entry.ownerId) || !match('rarity',entry.rarity)) return false;
     if (tab !== 'cards') return true;
     const energy = cost(entry);
-    return match('cardPool',cardPool(entry)) && match('type',entry.type) && match('term',terms(entry)) &&
+    return match('cardPool',cardPool(entry)) && match('multiplayerOnly',entry.multiplayerOnly === true) &&
+      match('type',entry.type) && match('term',terms(entry)) &&
       match('cost', typeof energy === 'number' && energy >= 3 ? '3+' : String(energy));
   }
 
@@ -97,7 +98,7 @@
     let filters = '';
     if (tab === 'cards') {
       filters = group('职业','owner',professions) + group('卡池','cardPool',[...new Set(data.cards.map(cardPool))]) +
-        group('类型','type',types) + group('稀有度','rarity',rarities) +
+        group('模式','multiplayerOnly',[{value:'true',label:'联机牌'}]) + group('类型','type',types) + group('稀有度','rarity',rarities) +
         group('费用','cost',['0','1','2','3+','X',{value:'-1',label:'无费用'}]) + group('关键词','term',keywords);
     } else if (tab === 'relics') {
       const shared = [...new Set(collections.relics.map(e => e.ownerId))].filter(id => !characters.includes(id));
