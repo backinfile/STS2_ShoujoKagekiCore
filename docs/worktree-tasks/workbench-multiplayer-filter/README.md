@@ -311,4 +311,10 @@ Report the resulting branch, commit, verification, cleanup state, and task docum
 - 本体资料和 Mod 卡池侧栏的「模式」筛选加入「联机牌」，支持包含、排除、条件叠加、链接复现和重置。Mod 卡牌可在「分类与定位」标记或取消标记，旧条目缺省为未标记。
 - 对照 v0.113.0 快照来源清单逐一校验了 716 份卡牌模型的哈希，标记了其中 43 张仅联机卡牌。快照修订号为 113001，导入器在更新资料时读取同一原生字段。
 - 四工作区本地发布包构建通过。Chromium 核对了本体公开与私有卡池、Mod 公开卡池和编辑预览中的筛选，以及编辑预览的勾选、取消与刷新恢复。隔离 SQLite 的字段提交、重开读取与格式校验通过。
-- 任务在 ../worktrees/STS2_ShoujoKagekiCore/workbench-multiplayer-filter 完成，起点为 main 的 5f8b523。本地发布包用于定向验证，线上部署待安排。
+- 任务在 ../worktrees/STS2_ShoujoKagekiCore/workbench-multiplayer-filter 完成，起点为 main 的 5f8b523。本地发布包用于定向验证。
+
+## 部署结果
+
+- 筛选提交 807a300 快进合入 main。上线源码归档 SHA256 为 97e9d785edd7822e5f28d8d1251d23e2a907366e4fb9c2e3af591d3bf24a45d3。
+- 原址切换前已备份三个 SQLite 库，切换前后的数据库各表内容摘要一致。四个工作区的公开页、编辑入口和 MCP 修订核对通过。本体资料修订号为 113001，纯那为 6624。
+- 线上 Chromium 核对本体全部 716 张卡牌，包含联机牌时显示 43 张，排除时显示 673 张。按职业组合、刷新恢复和重置通过。四个公开工作区均显示该筛选入口。
