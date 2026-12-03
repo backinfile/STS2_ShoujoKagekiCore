@@ -7,9 +7,9 @@
   'use strict';
   const keys=['rarity','type','cost','upgradedCost'];
   const value=(card,key)=>String((key==='type'&&card.type==='飞矢'?card.arrowSubtype:card[key])??'')||'未分类';
-  function compute(cards,{dimensions=[],includeAll=false,workspaceId,modName='纯那'}={}){
+  function compute(cards,{dimensions=[],includeAll=false,includeMultiplayer=false,workspaceId,modName='纯那'}={}){
     const shared=dimensions.filter(d=>keys.includes(d.key));
-    const columns=[{id:'junna',name:modName,cards,workspaceId},...native.characters].map(character=>({...character,cards:character.cards.filter(card=>!card.trashedAt&&!card.reservedAt&&(includeAll||domain.isRewardCard(card,character.workspaceId)))}));
+    const columns=[{id:'junna',name:modName,cards,workspaceId},...native.characters].map(character=>({...character,cards:character.cards.filter(card=>!card.trashedAt&&!card.reservedAt&&(includeMultiplayer||card.multiplayerOnly!==true)&&(includeAll||domain.isRewardCard(card,character.workspaceId)))}));
     const groups=new Map(),collator=new Intl.Collator('zh-CN',{numeric:true});
     columns.forEach((column,index)=>{
       for(const card of column.cards){

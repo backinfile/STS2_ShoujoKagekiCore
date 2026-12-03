@@ -37,6 +37,33 @@ test('reward views agree on native rarities and the Junna game exclusions',()=>{
   assert.equal(domain.isRewardCard(cards[8],getMod('karen').workspaceId),true);
 });
 
+test('overview filters multiplayer cards independently of reward eligibility and adds their quota',()=>{
+  const cards=[
+    card('starter','基础'),
+    card('single','普通'),
+    card('both','罕见',{multiplayerOnly:false}),
+    card('coop-uncommon','罕见',{multiplayerOnly:true}),
+    card('coop-rare','稀有',{multiplayerOnly:true}),
+    card('coop-generated','罕见',{cardPool:'衍生',multiplayerOnly:true}),
+    card('coop-reserved','稀有',{reservedAt:'archived',multiplayerOnly:true})
+  ];
+  const data=normalize({cards});
+  const before=reference.compute(data,{workspaceId});
+  const after=reference.compute(data,{workspaceId,includeMultiplayer:true});
+  assert.equal(before.total,3);
+  assert.equal(after.total,5);
+  assert.equal(reference.compute(data,{workspaceId,includeAll:true}).total,3);
+  assert.equal(reference.compute(data,{workspaceId,includeAll:true,includeMultiplayer:true}).total,6);
+  assert.deepEqual(before.rarities.slice(2,4).map(({current,min,max})=>[current,min,max]),[[1,36,36],[0,26,26]]);
+  assert.deepEqual(after.rarities.slice(2,4).map(({current,min,max})=>[current,min,max]),[[2,39,39],[1,28,28]]);
+  assert.equal(reference.range(before.structure[0]),'87–88张');
+  assert.equal(reference.range(after.structure[0]),'92–93张');
+
+  const singlePlayer=comparison.compute(data.cards,{workspaceId});
+  const multiplayer=comparison.compute(data.cards,{workspaceId,includeMultiplayer:true});
+  assert.deepEqual(multiplayer.columns.map((column,index)=>column.total-singlePlayer.columns[index].total),[2,2,2,2,2,2]);
+});
+
 test('changing the knowledge group main preserves reward eligibility and card counts',()=>{
   const data=normalize({
     cards:[card('main','普通'),card('JK11','罕见')],
