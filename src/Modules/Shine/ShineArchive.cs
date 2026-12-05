@@ -18,6 +18,7 @@ public static class ShineArchive
     {
         public readonly List<SerializableCard> Cards = [];
         public readonly List<string> Lifecycles = [];
+        public long Sequence;
         public CoreRunRules Rules = new(V1.Shine.RulesetId, CoreApi.Configuration.Current.CombatCardGainRelicMode, RuntimeEntry.Fingerprint)
         {
             BookOfFiveRingsPatch = CoreApi.Configuration.Current.BookOfFiveRingsPatch,
@@ -41,21 +42,38 @@ public static class ShineArchive
         ShineService.Instance.MarkArchived(card);
         return card;
     }
+    internal static IReadOnlyList<string> LifecycleIds(Player player) => For(player).Lifecycles.ToArray();
+    internal static long Sequence(Player player) => For(player).Sequence;
+
     public static void Restore(Player player, IEnumerable<SerializableCard> snapshots)
+        => Restore(player, snapshots, null, null);
+
+    internal static void Restore(Player player, IEnumerable<SerializableCard> snapshots,
+        IReadOnlyList<string>? lifecycles, long? sequence)
     {
         var restored = snapshots.Select(save => ArchivedModel(player, save).ToSerializable()).ToArray();
+        var last = sequence ?? restored.Length;
+        var ids = lifecycles ?? restored.Select((_, i) => $"{player.NetId}:{i + 1}").ToArray();
+        if (ids.Count != restored.Length || ids.Distinct(StringComparer.Ordinal).Count() != ids.Count ||
+            last < restored.Length || ids.Any(id => string.IsNullOrEmpty(id) ||
+                id.LastIndexOf(':') < 0 || !long.TryParse(id.AsSpan(id.LastIndexOf(':') + 1), out var number) ||
+                number <= 0 || number > last))
+            throw new InvalidDataException("Invalid Shine archive lifecycle data.");
+
         var archive = For(player);
         archive.Cards.Clear();
         archive.Cards.AddRange(restored);
         archive.Lifecycles.Clear();
-        archive.Lifecycles.AddRange(archive.Cards.Select((_, i) => $"{player.NetId}:{i + 1}"));
+        archive.Lifecycles.AddRange(ids);
+        archive.Sequence = last;
         Changed?.Invoke(player);
     }
     internal static string Add(Player player, CardModel card)
     {
         var archive = For(player);
-        archive.Cards.Add(card.ToSerializable());
-        var lifecycle = $"{player.NetId}:{archive.Cards.Count}";
+        var save = card.ToSerializable();
+        var lifecycle = $"{player.NetId}:{checked(++archive.Sequence)}";
+        archive.Cards.Add(save);
         archive.Lifecycles.Add(lifecycle);
         Changed?.Invoke(player);
         return lifecycle;
@@ -66,6 +84,17 @@ public static class ShineArchive
         return Models(player).Select((card, i) => new DepletedCard(card.Id.ToString(), card.CurrentUpgradeLevel,
             CoreApi.Get<IShineService>().GetState(card)?.Maximum ?? 0, archive.Lifecycles[i])).ToArray();
     }
+    internal static bool TryRemove(Player player, DepletedCard entry)
+    {
+        var archive = For(player);
+        int index = archive.Lifecycles.IndexOf(entry.LifecycleId);
+        if (index < 0) return false;
+        archive.Cards.RemoveAt(index);
+        archive.Lifecycles.RemoveAt(index);
+        Changed?.Invoke(player);
+        return true;
+    }
+
     internal static CardModel Reacquire(Player player, DepletedCard entry)
     {
         var archive = For(player);

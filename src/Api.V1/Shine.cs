@@ -43,6 +43,7 @@ public interface IShineService
     void RestoreToMaximum(CardModel card);
     IReadOnlyList<CardModel> GetDepletedModels(Player player);
     CardModel Reacquire(Player player, DepletedCard card);
+    bool TryRemoveDepletedCard(Player player, DepletedCard card) => false;
     void RegisterDeferredResolutionPredicate(Func<CardModel, bool> predicate);
     bool IsDeferredResolution(CardModel card);
     Task ResolveAsync(CardModel card, PlayerChoiceContext context, MegaCrit.Sts2.Core.Entities.Cards.CardPlay play, Func<Task> resolution, CardResolutionKind kind);
@@ -63,6 +64,8 @@ public static class Shine
     public static void RestoreToMaximum(CardModel card) => Service.RestoreToMaximum(card);
     public static IReadOnlyList<CardModel> GetDepletedModels(Player player) => Service.GetDepletedModels(player);
     public static CardModel Reacquire(Player player, DepletedCard card) => Service.Reacquire(player, card);
+    /// <summary>Remove the exact archived lifecycle after a permanent reacquisition succeeds.</summary>
+    public static bool TryRemoveDepletedCard(Player player, DepletedCard card) => Service.TryRemoveDepletedCard(player, card);
     public static bool IsDeferredResolution(CardModel card) => Service.IsDeferredResolution(card);
     public static Task ResolveAsync(CardModel card, PlayerChoiceContext context, MegaCrit.Sts2.Core.Entities.Cards.CardPlay play, Func<Task> resolution, CardResolutionKind kind = CardResolutionKind.Arrow)
         => Service.ResolveAsync(card, context, play, resolution, kind);

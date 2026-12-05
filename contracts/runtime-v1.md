@@ -44,6 +44,8 @@ Shine.DepleteAfterCurrentResolution 仅请求合法结算点耗尽。Shine.Copy(
 
 Shine.SetState(card, remaining, maximum, temporary=false)、ChangeMaximum、RestoreToMaximum 供真实永久牌效调整状态。Copy(Reacquire) 与 Reacquire(player,entry) 恢复完整 SerializableCard，重置临时、待耗尽和已耗尽标记。GetDepletedModels 返回独立预览实例，内部保留零余量；档案卡面及其只读快照显示闪耀上限，重新获得后按新生命周期的实际余量显示。
 
+Shine.TryRemoveDepletedCard(player, entry) 按生命周期移除已成功回到永久牌组的档案条目。旧复制接口仍保留档案。移除只消耗匹配条目，后续耗尽和存档恢复均保留其余生命周期标识。角色需要在构建需求中声明 shine-archive-consumption@1。
+
 IShineDepletionListener.OnShineDepleted(context) 可由遗物实现。Core 在真实永久来源耗尽时调用卡自身处理器与拥有者遗物监听器各一次。ChoiceContext 在回调时提供合法的模型栈，CombatState 保留实际结算状态。Shine.IsDepletionAnimating 查询公共耗尽表现。
 
 IShineResolutionHandler.AfterShineResolution(context,play) 在原生 AfterCardPlayed 完成后调用。箭矢使用 ResolveAsync(card,context,play,resolution,Arrow) 重载提供实际 PlayIndex、PlayCount 与结果牌区，回调在实际牌效之后发出。RegisterDeferredResolutionPredicate 与 IsDeferredResolution 区分部署边界。Effect 不扣次数，纯部署与纯 Effect 不触发待耗尽收尾。

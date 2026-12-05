@@ -27,7 +27,8 @@ public sealed class CorePlayerSave : ICoreModule, IPlayerStateEvents
     }
     private static readonly JsonSerializerOptions Options = new() { Converters = { new CardConverter() } };
     internal const string SaveId = "ShoujoKagekiAijoCore.player-state@1";
-    private sealed record Snapshot(int Format, List<SerializableCard> Cards, CoreRunRules Rules);
+    private sealed record Snapshot(int Format, List<SerializableCard> Cards, CoreRunRules Rules,
+        List<string>? Lifecycles = null, long? ArchiveSequence = null);
     private static readonly ConditionalWeakTable<SerializablePlayer, Snapshot> DiskFallback = new();
     private static readonly ConditionalWeakTable<Player, object> Applied = new();
     private static CorePlayerSave _instance = null!;
@@ -47,7 +48,8 @@ public sealed class CorePlayerSave : ICoreModule, IPlayerStateEvents
             throw new InvalidOperationException("BaseLib did not register the Core player save value.");
     }
     private static string Capture(Player player) => JsonSerializer.Serialize(new Snapshot(1,
-        ShineArchive.Snapshots(player).ToList(), ShineArchive.GetRules(player) with { NetworkFingerprint = RuntimeEntry.Fingerprint }), Options);
+        ShineArchive.Snapshots(player).ToList(), ShineArchive.GetRules(player) with { NetworkFingerprint = RuntimeEntry.Fingerprint },
+        ShineArchive.LifecycleIds(player).ToList(), ShineArchive.Sequence(player)), Options);
     private static Snapshot Decode(string json)
     {
         var state = JsonSerializer.Deserialize<Snapshot>(json, Options) ?? throw new InvalidDataException("Missing Core player state.");
@@ -76,7 +78,7 @@ public sealed class CorePlayerSave : ICoreModule, IPlayerStateEvents
     {
         ValidateRules(state.Rules);
         ShineArchive.SetRules(player, state.Rules);
-        ShineArchive.Restore(player, state.Cards);
+        ShineArchive.Restore(player, state.Cards, state.Lifecycles, state.ArchiveSequence);
     }
     internal const string SaveDictionary = "save_dict_String";
 

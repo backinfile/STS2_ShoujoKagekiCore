@@ -103,6 +103,7 @@ public sealed partial class ShineService : IShineService, ICoreModule
     public IReadOnlyList<DepletedCard> GetDepletedCards(Player player) => ShineArchive.Entries(player);
     public IReadOnlyList<CardModel> GetDepletedModels(Player player) => ShineArchive.Models(player);
     public CardModel Reacquire(Player player, DepletedCard card) => ShineArchive.Reacquire(player, card);
+    public bool TryRemoveDepletedCard(Player player, DepletedCard card) => ShineArchive.TryRemove(player, card);
     public IAsyncDisposable BeginResolutionBatch() => BeginBatch(null);
 
     internal sealed class Batch(Batch? parent, PlayerChoiceContext? choice, CardModel? nativeCard) : IAsyncDisposable
