@@ -23,6 +23,8 @@ a.fit-source:hover{text-decoration:underline;text-underline-offset:3px}
 .fit-card-links .text-button{line-height:1.8}
 .fit-inspector-image{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;border-radius:3px}
 .is-fit-pool .preview:empty{display:none}
+[data-filter-group=fitSource] .filter-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-filter-group=fitSource] .filter-option[data-filter-state]{white-space:normal;text-decoration:none}
 .event-filters .filter-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 .event-filters .filter-option{white-space:normal;overflow-wrap:anywhere}
 .event-grid{
