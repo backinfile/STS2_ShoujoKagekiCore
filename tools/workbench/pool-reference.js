@@ -52,7 +52,7 @@ const JunnaPoolReference = (() => {
     const unknownCosts=cards.length-costRows.reduce((sum,row)=>sum+row.current,0);
     const unknownTypes=cards.length-typeRows.reduce((sum,row)=>sum+row.current,0);
     return {
-      total:cards.length,
+      cards,total:cards.length,
       costs:costRows,unknownCosts,
       rarities:rarityRows,
       types:typeRows,unknownTypes,
