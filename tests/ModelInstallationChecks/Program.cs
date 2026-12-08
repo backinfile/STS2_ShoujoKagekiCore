@@ -31,11 +31,6 @@ try {
   if(!Diagnostics.Errors.Any(e=>e is TypeLoadException))throw new Exception("Original TypeLoadException not reported");
   Console.WriteLine("PASS external missing signature isolated; valid hooks preserved");
  }
-#if STS2_BETA
- var shuffle=typeof(RuntimeEntry).Assembly.GetType("ShoujoKageki.Core.Runtime.Patches.ShuffleMoveOrderPatch")!;
- new Harmony("Core.ModelInstallationChecks.Shuffle").CreateClassProcessor(shuffle).Patch();
- Console.WriteLine("PASS v0.113.1 native Shuffle patch installation");
-#endif
 } catch(Exception error) {Console.WriteLine("FAIL Task<int> model installation: "+error);Environment.ExitCode=1;}
 
 public sealed class GenericModel : AbstractModel { public override bool ShouldReceiveCombatHooks => true;public Task<int> Result()=>Task.FromResult(42);public Task Throws()=>Task.FromException(new IOException("model-body")); }

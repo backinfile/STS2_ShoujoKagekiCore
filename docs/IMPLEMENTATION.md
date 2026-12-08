@@ -383,7 +383,7 @@ Karen 的 FakeAmountPower 还涉及非 Counter 类型的显示条件。该部分
 
 ### 8.4 版本补丁与角色规则的归属
 
-GameOverScreenCrashPatch、NPlayerHandExitTreePatch、KarenNativeExhaustCleanupPatch 和 ShuffleMoveOrderPatch 进入适配审查清单。每项记录可复现的触发条件、受影响游戏版本、原生及 BaseLib 已有修复、启用条件和移除条件，经对应版本定向验证后在 Patches 中统一管理，由 GameAdapter 提供版本目标。
+GameOverScreenCrashPatch、NPlayerHandExitTreePatch 和 KarenNativeExhaustCleanupPatch 进入适配审查清单。每项记录可复现的触发条件、受影响游戏版本、原生及 BaseLib 已有修复、启用条件和移除条件，经对应版本定向验证后在 Patches 中统一管理，由 GameAdapter 提供版本目标。
 
 角色模块继续提供约定牌堆的 Burn/Void、禁用遗物牌效、角色形态、专属曲目与演出、花遗物奖励、金色衍生牌外观、Android 角色选择策略及角色解锁规则。Core 根据这些模块的实际调用需要提供工具。知识组、箭矢布置和角色牌池仍由各角色模型定义。
 

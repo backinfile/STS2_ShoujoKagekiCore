@@ -1,10 +1,8 @@
 using System.Reflection;
-using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using MegaCrit.Sts2.Core.Entities.Players;
 using ShoujoKageki.Core.V1;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
@@ -17,25 +15,6 @@ void Run(string name,Action< Harmony,Harmony> test){
  try{test(a,b);Console.WriteLine("PASS "+name);}catch(Exception e){failures++;Console.WriteLine("FAIL "+name+": "+e);}
  finally{a.UnpatchAll(a.Id);b.UnpatchAll(b.Id);}
 }
-#if STS2_BETA
-var shuffle=typeof(RuntimeEntry).Assembly.GetType("ShoujoKageki.Core.Runtime.Patches.ShuffleMoveOrderPatch")!;
-Run("OBS-034 repeated Core shuffle transpiler",(a,b)=>{a.CreateClassProcessor(shuffle).Patch();b.CreateClassProcessor(shuffle).Patch();});
-Run("OBS-034 generic batch Add forwarder",(a,b)=>{
- var target=AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardPileCmd),"Shuffle"));
- a.Patch(target,transpiler:new HarmonyMethod(typeof(BatchForwarder),"Transpiler"){priority=int.MaxValue});
- b.CreateClassProcessor(shuffle).Patch();
-});
-Run("OBS-034 forwarding results stay intact until Shuffle",(a,b)=>{
- var add=AccessTools.Method(typeof(CardPileCmd),"Add",[typeof(IEnumerable<CardModel>),typeof(CardPile),typeof(CardPilePosition),typeof(AbstractModel),typeof(bool),typeof(bool)]);
- a.Patch(add,prefix:new HarmonyMethod(typeof(BatchResults),"Prefix"){priority=int.MaxValue});
- BatchForwarder.ObservedResults=-1;
- var task=BatchForwarder.Add([],null!,CardPilePosition.Bottom,null,true,false);
- var result=task.GetAwaiter().GetResult();
- if(result.Count!=1||BatchForwarder.ObservedResults!=1||BatchResults.SkipVisuals)throw new Exception($"Forwarder result or visual ordering changed: returned={result.Count}, observed={BatchForwarder.ObservedResults}, skip={BatchResults.SkipVisuals}");
- var discarded=(Task<IReadOnlyList<CardPileAddResult>>)AccessTools.Method(shuffle,"DiscardVisualResults").Invoke(null,[task])!;
- if(discarded.GetAwaiter().GetResult().Count!=0)throw new Exception("Shuffle retained duplicate visual results");
-});
-#endif
 Run("OBS-046 repeated Core native dispatcher transpiler",(a,b)=>{
  var target=AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardModel),"OnPlayWrapper"));
  var boundary=typeof(CardPlayRoutingModule).GetNestedType("NativeBoundary",BindingFlags.NonPublic)!;
@@ -78,16 +57,6 @@ Run("OBS-046 ambiguous delegates still reject with patch evidence",(a,b)=>{
  throw new Exception("Ambiguous effect boundary accepted or evidence missing");
 });
 Environment.ExitCode=failures==0?0:1;
-#if STS2_BETA
-public static class BatchForwarder {
- public static int ObservedResults;
- public static async Task<IReadOnlyList<CardPileAddResult>> Add(IEnumerable<CardModel> cards,CardPile pile,CardPilePosition position,AbstractModel? source,bool skipVisuals,bool changingOwners){var result=await CardPileCmd.Add(cards,pile,position,source,skipVisuals,changingOwners);ObservedResults=result.Count;return result;}
- public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions){
- var add=AccessTools.Method(typeof(CardPileCmd),"Add",[typeof(IEnumerable<CardModel>),typeof(CardPile),typeof(CardPilePosition),typeof(AbstractModel),typeof(bool),typeof(bool)]);
- foreach(var i in instructions){if(i.Calls(add))i.operand=AccessTools.Method(typeof(BatchForwarder),nameof(Add));yield return i;}
- }
-}
-#endif
 namespace STS2RitsuLib.Cards {
  public static class CardOnPlayHook {
  public delegate Task CardOnPlayDelegate(CardModel card,PlayerChoiceContext context,CardPlay play);
@@ -119,10 +88,3 @@ public static class AmbiguousDelegateHook {
  public static Func<CardModel,PlayerChoiceContext,CardPlay,Task> First=(_,_,_)=>Task.CompletedTask,Second=(_,_,_)=>Task.CompletedTask;
  public static async Task Run(CardModel card,PlayerChoiceContext context,CardPlay play){await First(card,context,play);await Second(card,context,play);}
 }
-
-#if STS2_BETA
-public static class BatchResults {
- public static bool SkipVisuals;
- public static bool Prefix(bool skipVisuals,ref Task<IReadOnlyList<CardPileAddResult>> __result){SkipVisuals=skipVisuals;__result=Task.FromResult<IReadOnlyList<CardPileAddResult>>([default]);return false;}
-}
-#endif
