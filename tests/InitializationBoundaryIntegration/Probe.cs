@@ -34,7 +34,7 @@ public sealed class PlayListener : ICardOnPlayHookListener
 public sealed class BoundaryCommand : AbstractConsoleCmd
 {
     public override string CmdName=>"core_boundary";
-    public override string Args=>"arm|report|shuffle|status";
+    public override string Args=>"arm|report|shuffle|shuffle-ritsu|status";
     public override string Description=>"Directed Core initialization boundary checks.";
     public override bool IsNetworked=>false;
     public static bool Active;
@@ -61,7 +61,8 @@ public sealed class BoundaryCommand : AbstractConsoleCmd
             return new(true,JsonSerializer.Serialize(new{generatedCallbackPatched=installed.Any(m=>m.DeclaringType==type&&m.Name=="<get_GoldGuard>b__6_2"),namedHookPatched=installed.Contains(AccessTools.Method(type,"AfterModifyingGoldGained")),installed=installed.Count}));
         }
         if(player==null)return new(false,"Run required");
-        if(action=="shuffle")return new(Shuffle(player),true,"running");
+        if(action=="shuffle" || action=="shuffle-ritsu")
+            return new(Shuffle(player, action=="shuffle", args.Contains("large")),true,"running");
         if(action!="arm")return new(false,"Unknown action");
         Card=PileType.Hand.GetPile(player).Cards.First(c=>c.Id.Entry=="KAREN_DEFEND");Order.Clear();Active=true;
         _route=CoreApi.Get<ICardPayloadRouting>().Register((CardPayloadMiddleware)(async(card,choice,play,next)=>{
@@ -72,20 +73,34 @@ public sealed class BoundaryCommand : AbstractConsoleCmd
         _effect=CoreApi.Get<IModelMethodScopes>().Register(AccessTools.Method(Card.GetType(),"OnPlay",[typeof(PlayerChoiceContext),typeof(CardPlay)]),model=>{if(Active&&ReferenceEquals(model,Card))Order.Add("effect");return null;});
         return new(true,JsonSerializer.Serialize(new{card=Card.Id.Entry}));
     }
-    private static async Task Shuffle(Player player)
+    private static async Task Shuffle(Player player, bool installBridge, bool large)
     {
         _shuffleReport="{\"status\":\"running\"}";
         try
         {
             var target=AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardPileCmd),"Shuffle"));
-            Patcher.Patch(target,transpiler:new HarmonyMethod(typeof(BatchBridge),"Transpiler"){priority=int.MaxValue});
-            Patcher.Patch(AccessTools.Method(typeof(MegaCrit.Sts2.Core.Hooks.Hook),"AfterCardChangedPiles"),postfix:new HarmonyMethod(typeof(DrawFromPileHook),"Postfix"));
+            if (installBridge) Patcher.Patch(target,transpiler:new HarmonyMethod(typeof(BatchBridge),"Transpiler"){priority=int.MaxValue});
+            var hook = AccessTools.Method(typeof(MegaCrit.Sts2.Core.Hooks.Hook),"AfterCardChangedPiles");
+            if (!(Harmony.GetPatchInfo(hook)?.Owners.Contains(Patcher.Id) ?? false))
+                Patcher.Patch(hook,postfix:new HarmonyMethod(typeof(DrawFromPileHook),"Postfix"));
             var draw=PileType.Draw.GetPile(player);var discard=PileType.Discard.GetPile(player);
             if(draw.Cards.Count>0)await CardPileCmd.Add(draw.Cards.ToArray(),discard);
-            int hand=PileType.Hand.GetPile(player).Cards.Count;
+            if (large && discard.Cards.Count < 64)
+            {
+                var combat = player.Creature.CombatState!;
+                var template = discard.Cards.First().CanonicalInstance;
+                var filler = Enumerable.Range(0, 64 - discard.Cards.Count).Select(_ => combat.CreateCard(template, player)).ToArray();
+                await CardPileCmd.Add(filler, discard);
+            }
+            int shuffled = discard.Cards.Count;
+            var handPile = PileType.Hand.GetPile(player);
+            int hand=handPile.Cards.Count;
             BatchCalls=0;ForwarderResults=0;HookDrew=false;Shuffling=true;
             await CardPileCmd.Shuffle(new ThrowingPlayerChoiceContext(),player);
-            _shuffleReport=JsonSerializer.Serialize(new{status="done",batchCalls=BatchCalls,forwarderResults=ForwarderResults,hookDrew=HookDrew,handBefore=hand,handAfter=PileType.Hand.GetPile(player).Cards.Count});
+            var holders = MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Instance!.ActiveHolders;
+            _shuffleReport=JsonSerializer.Serialize(new{status="done",shuffled,drawAfter=draw.Cards.Count,discardAfter=discard.Cards.Count,
+                batchCalls=BatchCalls,forwarderResults=ForwarderResults,hookDrew=HookDrew,handBefore=hand,handAfter=handPile.Cards.Count,
+                handMatchesDisplay=holders.Count == handPile.Cards.Count && handPile.Cards.All(card => holders.Count(h => h.CardNode?.Model == card) == 1)});
         }
         catch(Exception error){_shuffleReport=JsonSerializer.Serialize(new{status="failed",error=error.ToString()});}
         finally{Shuffling=false;}

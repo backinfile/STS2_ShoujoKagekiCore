@@ -2,6 +2,8 @@
 using HarmonyLib;
 using ShoujoKageki.Core.Runtime.Modules.Execution;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using System;
@@ -23,6 +25,7 @@ internal static class ShuffleMoveOrderPatch
     private static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(
         AccessTools.Method(typeof(CardPileCmd), nameof(CardPileCmd.Shuffle)));
 
+    [HarmonyAfter("com.ritsukage.sts2-RitsuLib.framework-core")]
     [HarmonyTranspiler]
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
@@ -32,16 +35,27 @@ internal static class ShuffleMoveOrderPatch
         var replacement = AccessTools.Method(typeof(ShuffleMoveOrderPatch), nameof(AddWithVisuals));
         var visualResults = AccessTools.Method(typeof(ShuffleMoveOrderPatch), nameof(AddWithVisualResults));
         var discardResults = AccessTools.Method(typeof(ShuffleMoveOrderPatch), nameof(DiscardVisualResults));
+        var ritsuReplacement = AccessTools.Method(typeof(ShuffleMoveOrderPatch), nameof(AddWithRitsu));
         var code = instructions.ToArray();
         int replacements = 0;
         for (int index = 0; index < code.Length; index++)
         {
             var instruction = code[index];
             bool discard = false;
-            if (instruction.Calls(replacement)) replacements++;
+            if (instruction.Calls(replacement) || instruction.Calls(ritsuReplacement)) replacements++;
             else if (instruction.Calls(add))
             {
                 instruction.operand = replacement;
+                replacements++;
+            }
+            else if (instruction.operand is MethodInfo bulkAdd && bulkAdd.Name == "AddForBulkShuffleAsync"
+                && bulkAdd.DeclaringType?.FullName == "STS2RitsuLib.Performance.Patches.CardPileCmdShuffleBulkAndVfxGuardPatch"
+                && bulkAdd.DeclaringType.Assembly.GetName().Name == "STS2-RitsuLib.Runtime")
+            {
+                _bulkAdd = bulkAdd.CreateDelegate<BatchAdd>();
+                _hasPileListeners = AccessTools.DeclaredMethod(bulkAdd.DeclaringType, "HasActiveAfterCardChangedPilesListeners",
+                    [typeof(IRunState), typeof(ICombatState)]).CreateDelegate<Func<IRunState, ICombatState?, bool>>();
+                instruction.operand = ritsuReplacement;
                 replacements++;
             }
             else if (instruction.operand is MethodInfo forwarded
@@ -55,6 +69,23 @@ internal static class ShuffleMoveOrderPatch
         }
         if (replacements != 1)
             throw BoundaryDiagnostics.Mismatch("Expected one batch Add call in CardPileCmd.Shuffle.", TargetMethod(), code);
+    }
+
+    private delegate Task<IReadOnlyList<CardPileAddResult>> BatchAdd(IEnumerable<CardModel> cards,
+        CardPile pile, CardPilePosition position, AbstractModel? source, bool skipVisuals, bool isChangingOwners);
+
+    private static BatchAdd _bulkAdd = null!;
+    private static Func<IRunState, ICombatState?, bool> _hasPileListeners = null!;
+
+    private static Task<IReadOnlyList<CardPileAddResult>> AddWithRitsu(IEnumerable<CardModel> cards,
+        CardPile pile, CardPilePosition position, AbstractModel? source, bool skipVisuals, bool isChangingOwners)
+    {
+        // Shuffle passes its shuffled list. Only defer visuals when pile-change hooks cannot move it again.
+        if (cards is not List<CardModel> shuffled ||
+            (shuffled.Count > 0 && shuffled[0].Owner is { } owner && _hasPileListeners(owner.RunState, owner.Creature.CombatState)))
+            return DiscardVisualResults(_bulkAdd(cards, pile, position, source, false, isChangingOwners));
+
+        return _bulkAdd(cards, pile, position, source, skipVisuals, isChangingOwners);
     }
 
     private static async Task<IReadOnlyList<CardPileAddResult>> AddWithVisuals(
