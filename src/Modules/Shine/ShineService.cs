@@ -110,7 +110,7 @@ public sealed partial class ShineService : IShineService, ICoreModule
     {
         public readonly Batch? Parent = parent;
         public readonly CardModel? NativeCard = nativeCard;
-        public readonly HashSet<CardModel> NativeDebited = new(ReferenceEqualityComparer.Instance);
+        public readonly HashSet<CardModel> Debited = new(ReferenceEqualityComparer.Instance);
         public readonly HashSet<CardModel> NativePermits = new(ReferenceEqualityComparer.Instance);
         public PlayerChoiceContext? Choice = choice;
         public readonly HashSet<CardModel> Executed = new(ReferenceEqualityComparer.Instance);
@@ -186,12 +186,10 @@ public sealed partial class ShineService : IShineService, ICoreModule
         var counted = running == 0 && (!ancestorRunning || independentNativePlay) && kind != CardResolutionKind.Effect
             && (kind != CardResolutionKind.NativePlay || !IsDeferredResolution(card));
         batch.Running[card] = running + 1;
-        if (counted && kind == CardResolutionKind.NativePlay)
-            counted = batch.NativeDebited.Add(card);
         if (counted)
         {
             batch.Executed.Add(card);
-            if (GetState(card) is { } state && !card.Keywords.Contains(CardKeyword.Eternal))
+            if (batch.Debited.Add(card) && GetState(card) is { } state && !card.Keywords.Contains(CardKeyword.Eternal))
             {
                 var remaining = Math.Max(0, state.Remaining - 1);
                 Remaining.Set(card, remaining);

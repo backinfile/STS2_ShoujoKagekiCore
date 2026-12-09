@@ -134,7 +134,7 @@ public sealed class ShineIssuesCommand : AbstractConsoleCmd
                 }
                 else if (mode == "replay")
                 {
-                    Check("each valid replay consumes one independent use", effects == 3 && Shine.GetState(permanent)?.Remaining == 1, new { effects, state = Shine.GetState(permanent) });
+                    Check("three effects share one arrow use", effects == 3 && Shine.GetState(permanent)?.Remaining == 3, new { effects, state = Shine.GetState(permanent) });
                     Check("remaining replay budget stays in deck without archive", player.Deck.Cards.Contains(permanent) && Shine.GetDepletedCards(player).Count == archives);
                 }
                 else

@@ -488,8 +488,26 @@ card.Deferred = true;
 card.Effects = 0;
 await StartInlined(wrapper, card);
 Check("Arrow deployment preserves the budget", service.GetState(card)?.Remaining == 3 && card.Effects == 0);
+var arrowChoice = new ChoiceProbe();
+await using (service.BeginResolutionBatch())
+{
+    for (int index = 0; index < 3; index++)
+    {
+        var play = new CardPlay
+        {
+            Card = card, Target = null, ResultPile = PileType.Discard,
+            Resources = default, IsAutoPlay = true, PlayIndex = index, PlayCount = 3,
+#if STS2_CARD_LOCATION
+            Player = null!,
+#endif
+        };
+        await service.ResolveAsync(card, arrowChoice, play, card.Effect, CardResolutionKind.Arrow);
+        Check($"Arrow effect {index + 1} shares the first debit", service.GetState(card)?.Remaining == 2 && card.Effects == index + 1);
+    }
+}
+Check("Each arrow effect reports its resolution", card.ResolvedPlays.SequenceEqual(new[] { 0, 1, 2 }));
 await service.ResolveAsync(card, card.Effect, CardResolutionKind.Arrow);
-Check("Actual arrow resolution consumes one use", service.GetState(card)?.Remaining == 2 && card.Effects == 1);
+Check("A separate arrow resolution spends one more use", service.GetState(card)?.Remaining == 1 && card.Effects == 4);
 card.Deferred = false;
 card.FailEffect = true;
 service.SetState(card, 3, 3);
@@ -619,14 +637,21 @@ public abstract class ResolutionWrapperBase() : CardModel(0, CardType.Skill, Car
 }
 
 [ShineCard(3)]
-public sealed class ResolutionCard : ResolutionWrapperBase
+public sealed class ResolutionCard : ResolutionWrapperBase, IShineResolutionHandler
 {
     public int RuntimeValue;
+    public List<int> ResolvedPlays { get; } = [];
     public TaskCompletionSource? EffectStarted;
     public Task? ResumeEffect;
     public override int MaxUpgradeLevel => 3;
     protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
         => Deferred ? Task.CompletedTask : Effect();
+    public Task AfterShineResolution(PlayerChoiceContext context, CardPlay play)
+    {
+        ResolvedPlays.Add(play.PlayIndex);
+        return Task.CompletedTask;
+    }
+
     public async Task Effect()
     {
         Effects++;

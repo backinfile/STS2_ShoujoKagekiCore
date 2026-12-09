@@ -32,7 +32,7 @@ DataDirectory 是 Core 独立用户数据目录，可在其下建立模块队列
 
 ShineCardAttribute(uses) 自动发现，旧角色适配由角色任务调用公开契约。Shine.GetState 返回只读快照。IShineDepletionHandler.OnShineDepleted 在合法批次收尾对永久来源发一次耗尽回调，临时复制使用自己的预算。
 
-箭矢调度由 Junna 负责。每次实际牌效调用 await Shine.ResolveAsync(card, () => ExecuteActualEffect(), CardResolutionKind.Arrow)。布置和等待阶段不调用。整批外层使用 await using (Shine.BeginResolutionBatch())，批次结束统一耗尽。原生出牌由 Core 挂钩同一执行器；一次打出内的华彩等原生重放共享一次闪耀扣减，独立再次打出另计。嵌套执行同一张牌时避免重复扣次。
+箭矢调度由 Junna 负责。每次实际牌效调用 await Shine.ResolveAsync(card, () => ExecuteActualEffect(), CardResolutionKind.Arrow)。布置和等待阶段不调用。同一次出牌的所有箭矢结算在外层共用 await using (Shine.BeginResolutionBatch())，首次实际结算扣点，批次结束统一耗尽。普通牌和箭矢的重放均与同一次出牌共用一次闪耀扣减，独立再次打出另计。嵌套执行同一张牌时避免重复扣次。
 
 ShineState.Temporary 为运行时临时身份，不序列化到卡牌存档；奖励候选和永久牌组成员不因尚未参与战斗而成为临时牌。
 
