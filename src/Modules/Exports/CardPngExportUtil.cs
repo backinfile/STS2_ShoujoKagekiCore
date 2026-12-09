@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Cards;
+using ShoujoKageki.Core.Runtime;
 
 using System;
 using System.Collections.Generic;
@@ -93,7 +94,7 @@ namespace ShoujoKageki.Core.Exports
                     if (card.IsUpgradable)
                     {
                         var upgraded = card.ToMutable();
-                        upgraded.UpgradeInternal();
+                        CardModelApi.UpgradeForPreview(upgraded);
 
                         var upPath = Path.Combine(outDir, info.Images.Upgraded!);
                         if (await ExportSingleAsync(upgraded, upPath, scale, includeHoverTips: false))
@@ -154,7 +155,7 @@ namespace ShoujoKageki.Core.Exports
                     var refUpgradedFileName = $"{SanitizeFileName(refId)}_upgraded.png";
                     var refUpgradedPath = Path.Combine(outDir, refUpgradedFileName);
                     var upgraded = ModelDb.GetById<CardModel>(cardTip.Card.Id).ToMutable();
-                    upgraded.UpgradeInternal();
+                    CardModelApi.UpgradeForPreview(upgraded);
 
                     if (await ExportSingleAsync(upgraded, refUpgradedPath, scale, includeHoverTips: false))
                     {

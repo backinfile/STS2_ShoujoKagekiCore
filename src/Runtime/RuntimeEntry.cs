@@ -83,8 +83,10 @@ public static class RuntimeEntry
         }
         catch (Exception error)
         {
-            Context.Diagnostics.Report(DiagnosticSeverity.Error, "runtime", "models.failed",
-                $"Core {Context.ReleaseVersion}, game {Context.GameVersion}, fingerprint {Fingerprint}. Required model hooks failed.", error);
+            var message = $"Core {Context.ReleaseVersion}, game {Context.GameVersion}, fingerprint {Fingerprint}. Required model hooks failed.";
+            if (BoundaryDiagnostics.GetModelPatchContext(error) is { } modelPatch)
+                message += " " + modelPatch;
+            Context.Diagnostics.Report(DiagnosticSeverity.Error, "runtime", "models.failed", message, error);
             throw;
         }
     }

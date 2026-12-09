@@ -102,7 +102,12 @@ public sealed class ModelExecutionModule : ICoreModule, IModelExecutionScopes, I
                         $"from {method.Module.Assembly.FullName}.", error);
                     continue;
                 }
-                Patch(method, card);
+                try { Patch(method, card); }
+                catch (Exception error)
+                {
+                    BoundaryDiagnostics.AttachModelPatchContext(error, method);
+                    throw;
+                }
             }
         }
     }
