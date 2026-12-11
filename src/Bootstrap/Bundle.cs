@@ -31,6 +31,8 @@ public sealed record CoreBundle
     public string ResourcePack { get; init; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ManifestLoading { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WorkshopBranch { get; init; }
     public int SaveProtocol { get; init; }
     public int NetworkProtocol { get; init; }
     public string[] Features { get; init; } = [];
@@ -52,6 +54,11 @@ public sealed record BundleTargetMatch(string Name, BundleTarget Target);
 
 public static class BundleSelection
 {
+    public const string PublicBranch = "public";
+    public const string BetaBranch = "public-beta";
+    public const string ApiModId = "ShoujoKagekiCore.Api.V1";
+    public const string PublicApiAssembly = "api/" + ApiModId + ".dll";
+    private const string PublicApiManifest = "api/" + ApiModId + ".json";
     public static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
     public static T Read<T>(string path) => JsonSerializer.Deserialize<T>(File.ReadAllText(path), JsonOptions)
         ?? throw new InvalidDataException($"Empty metadata {Path.GetFileName(path)}.");
@@ -94,7 +101,12 @@ public static class BundleSelection
         if (manifest.RootElement.GetProperty("id").GetString() != "ShoujoKagekiCore"
             || manifest.RootElement.GetProperty("version").GetString() != bundle.ReleaseVersion)
             throw new InvalidDataException("Core manifest and bundle release identity differ.");
-        if (bundle.ManifestLoading) ValidateManifestLoading(bundle, manifest.RootElement);
+        if (bundle.WorkshopBranch == PublicBranch)
+            ValidatePublicWorkshop(bundle, manifest.RootElement, root);
+        else if (bundle.ManifestLoading && bundle.WorkshopBranch is null or BetaBranch)
+            ValidateManifestLoading(bundle, manifest.RootElement);
+        else if (bundle.WorkshopBranch != null)
+            throw new InvalidDataException("Unsupported Core Workshop branch or a package that uses dynamic loading.");
         var api = AssemblyName.GetAssemblyName(ResolvePath(root, bundle.ApiAssembly));
         if (api.Name != "ShoujoKagekiCore.Api.V1" || api.Version != new Version(1, 0, 0, 0))
             throw new InvalidDataException("Unexpected Core API assembly identity.");
@@ -125,6 +137,30 @@ public static class BundleSelection
         if (pack.Read(magic) != 4 || !magic.SequenceEqual("GDPC"u8)) throw new InvalidDataException("Core resource pack is invalid.");
         var fingerprint = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(bundle, JsonOptions))));
         return new BundleCandidate(Path.GetFullPath(root), source, bundle, fingerprint);
+    }
+
+    private static void ValidatePublicWorkshop(CoreBundle bundle, JsonElement manifest, string root)
+    {
+        if (!bundle.ManifestLoading || bundle.Targets.Count != 1 || !bundle.Targets.TryGetValue("main", out var target)
+            || SemVersion.Parse(target.MinimumGameVersion).CompareTo(SemVersion.Parse("0.111.1")) < 0
+            || !manifest.TryGetProperty("min_game_version", out var minVersion) || minVersion.GetString() != target.MinimumGameVersion
+            || !manifest.GetProperty("has_dll").GetBoolean() || !manifest.GetProperty("has_pck").GetBoolean()
+            || manifest.TryGetProperty("extra_dlls", out _) || manifest.TryGetProperty("extra_pcks", out _)
+            || bundle.LegacyApiAssembly != null || bundle.ApiAssembly != PublicApiAssembly
+            || bundle.ResourcePack != "ShoujoKagekiCore.pck" || target.Assembly != "ShoujoKagekiCore.dll"
+            || !bundle.Files.ContainsKey(PublicApiManifest))
+            throw new InvalidDataException("The public Workshop bundle must use ordinary game-loaded Core and API manifests.");
+
+        using var apiManifest = JsonDocument.Parse(File.ReadAllText(ResolvePath(root, PublicApiManifest)));
+        var api = apiManifest.RootElement;
+        if (api.GetProperty("id").GetString() != ApiModId || api.GetProperty("version").GetString() != bundle.ReleaseVersion
+            || api.GetProperty("min_game_version").GetString() != target.MinimumGameVersion
+            || !api.GetProperty("has_dll").GetBoolean() || api.GetProperty("has_pck").GetBoolean()
+            || api.GetProperty("affects_gameplay").GetBoolean()
+            || api.TryGetProperty("extra_dlls", out _) || api.TryGetProperty("extra_pcks", out _)
+            || !manifest.GetProperty("dependencies").EnumerateArray().Any(dep =>
+                dep.GetProperty("id").GetString() == ApiModId && dep.GetProperty("min_version").GetString() == bundle.ReleaseVersion))
+            throw new InvalidDataException("Core must depend on the ordinary API Mod from the same release.");
     }
 
     private static void ValidateManifestLoading(CoreBundle bundle, JsonElement manifest)

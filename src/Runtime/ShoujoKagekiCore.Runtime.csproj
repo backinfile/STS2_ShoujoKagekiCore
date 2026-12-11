@@ -7,6 +7,17 @@
   <AssemblyName Condition="'$(Sts2Api)' == 'main'">ShoujoKagekiCore.Runtime.Main</AssemblyName>
   <AssemblyName Condition="'$(Sts2Api)' == 'beta'">ShoujoKagekiCore.Runtime.Beta</AssemblyName>
  </PropertyGroup>
+ <PropertyGroup Condition="'$(CorePublicWorkshop)' == 'true' Or '$(CoreManifestLoading)' == 'true'">
+  <!-- The game owns native initialization for Mod assemblies. -->
+  <GodotDisabledSourceGenerators>GodotPluginsInitializer</GodotDisabledSourceGenerators>
+ </PropertyGroup>
+ <PropertyGroup Condition="'$(CorePublicWorkshop)' == 'true'">
+  <DefineConstants>$(DefineConstants);CORE_PUBLIC_WORKSHOP</DefineConstants>
+ </PropertyGroup>
+ <ItemGroup Condition="'$(CorePublicWorkshop)' == 'true'">
+  <Compile Include="../Bootstrap/Bootstrap.cs" />
+  <Compile Include="../Bootstrap/Bundle.cs" />
+ </ItemGroup>
  <Import Project="../../build/GameReferences.props" />
  <ItemGroup>
   <ProjectReference Include="../Api.V1/ShoujoKagekiCore.Api.V1.csproj" />

@@ -16,4 +16,4 @@ try {
 } finally { Pop-Location }
 $published = & (Join-Path $PSScriptRoot 'tools/release/validate-workspace.ps1') -Workspace $checked.Workspace
 if (-not $published.WorkshopId) { throw 'ModUploader did not persist the Workshop item ID in mod_id.txt.' }
-Write-Host "Published Core $($published.Package.Bundle.releaseVersion): https://steamcommunity.com/sharedfiles/filedetails/?id=$($published.WorkshopId)"
+Write-Host "Submitted Core $($published.Package.Bundle.releaseVersion) [$($published.Package.Bundle.workshopBranch)]: https://steamcommunity.com/sharedfiles/filedetails/?id=$($published.WorkshopId)"

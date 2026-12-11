@@ -1,6 +1,6 @@
 using System.Collections;
 using System.Reflection;
-#if !CORE_MANIFEST_LOADING
+#if !CORE_MANIFEST_LOADING && !CORE_PUBLIC_WORKSHOP
 using System.Runtime.Loader;
 #endif
 using Godot;
@@ -147,10 +147,15 @@ public static class Bootstrap
         }
         startup.Stage = "bundle selection";
         var candidates = new List<BundleCandidate>();
-#if CORE_MANIFEST_LOADING
+#if CORE_MANIFEST_LOADING || CORE_PUBLIC_WORKSHOP
         var activeBundle = BundleSelection.Validate(_logicalMod.path, _logicalMod.modSource.ToString());
-        if (!activeBundle.Bundle.ManifestLoading)
-            throw new InvalidDataException("The game-loaded Core requires a manifest-loaded package.");
+#if CORE_PUBLIC_WORKSHOP
+        if (activeBundle.Bundle.WorkshopBranch != BundleSelection.PublicBranch)
+            throw new InvalidDataException("The public Core entry requires the public Workshop package.");
+#else
+        if (!activeBundle.Bundle.ManifestLoading || activeBundle.Bundle.WorkshopBranch == BundleSelection.PublicBranch)
+            throw new InvalidDataException("The game-loaded Core requires a beta manifest-loaded package.");
+#endif
         candidates.Add(activeBundle);
 #else
         foreach (var mod in ModManager.Mods.Where(x => x.manifest?.id == ModId && Eligible(x)))
@@ -179,7 +184,13 @@ public static class Bootstrap
             Log.Warn($"[Core startup] Game {startup.Game} is newer than the reference range; trying ABI-compatible {target.Name} runtime built for {startup.Baseline}.");
 
         startup.Stage = "assembly preflight";
-#if CORE_MANIFEST_LOADING
+#if CORE_PUBLIC_WORKSHOP
+        startup.Api = RequirePublicApi(selected);
+        startup.Runtime = typeof(Bootstrap).Assembly;
+        if (!Path.GetFullPath(startup.Runtime.Location).Equals(BundleSelection.ResolvePath(selected.Root, target.Target.Assembly),
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The game did not load the selected public Core entry.");
+#elif CORE_MANIFEST_LOADING
         startup.Api = RequireLoaded(_logicalMod, BundleSelection.ResolvePath(selected.Root, selected.Bundle.ApiAssembly));
         startup.Runtime = RequireLoaded(_logicalMod, BundleSelection.ResolvePath(selected.Root, target.Target.Assembly));
 #else
@@ -189,12 +200,14 @@ public static class Bootstrap
 #endif
         _ = startup.Api.GetTypes();
         var types = startup.Runtime.GetTypes();
+#if !CORE_PUBLIC_WORKSHOP
         var entry = startup.Runtime.GetType("ShoujoKageki.Core.Runtime.RuntimeEntry", true)!;
         var initialize = entry.GetMethod("Initialize", BindingFlags.Public | BindingFlags.Static, null,
             [typeof(string), typeof(string), typeof(string)], null)
             ?? throw new MissingMethodException(entry.FullName, "Initialize");
+#endif
 
-#if !CORE_MANIFEST_LOADING
+#if !CORE_MANIFEST_LOADING && !CORE_PUBLIC_WORKSHOP
         startup.Stage = "discovery bridges";
         bridges.CreateClassProcessor(typeof(ModTypesBridge)).Patch();
         bridges.CreateClassProcessor(typeof(SubtypeBridge)).Patch();
@@ -211,14 +224,18 @@ public static class Bootstrap
         _logicalMod.manifest!.version = startup.Release;
         foreach (var duplicate in ModManager.Mods.Where(x => x != _logicalMod && x.manifest?.id == ModId && Eligible(x)))
             duplicate.state = ModLoadState.DisabledDuplicate;
-#if !CORE_MANIFEST_LOADING
+#if !CORE_MANIFEST_LOADING && !CORE_PUBLIC_WORKSHOP
         var associate = typeof(ModManager).GetMethod("AssociateAssemblyWithMod", [typeof(string), typeof(Assembly)]);
         associate?.Invoke(null, [ModId, startup.Api]);
         associate?.Invoke(null, [ModId, startup.Runtime]);
 #endif
 
         startup.Stage = "runtime initialization";
+#if CORE_PUBLIC_WORKSHOP
+        ShoujoKageki.Core.Runtime.RuntimeEntry.Initialize(startup.Release, startup.Game, startup.Fingerprint);
+#else
         initialize.Invoke(null, [startup.Release, startup.Game, startup.Fingerprint]);
+#endif
         RuntimeTypes = types;
         Log.Info($"[Core startup] ready {startup}, candidates={candidates.Count}.");
     }
@@ -248,7 +265,24 @@ public static class Bootstrap
         return action != null ? "beta" : owner != null ? "main" : "stable";
     }
 
-#if CORE_MANIFEST_LOADING
+#if CORE_PUBLIC_WORKSHOP
+    private static Assembly RequirePublicApi(BundleCandidate selected)
+    {
+        var assembly = typeof(ShoujoKageki.Core.V1.CoreApi).Assembly;
+        var apiMod = ModManager.Mods.SingleOrDefault(mod => mod.manifest?.id == BundleSelection.ApiModId
+            && mod.state == ModLoadState.Loaded && ShoujoKageki.Core.Runtime.CoreDiscovery.Assemblies(mod).Contains(assembly))
+            ?? throw new InvalidDataException("The game did not load Core API V1 before Core.");
+        if (apiMod.manifest!.version != selected.Bundle.ReleaseVersion)
+            throw new InvalidDataException("The active Core API Mod is from another release.");
+
+        // The game can pick the identical API next to the other Core copy.
+        using var file = File.OpenRead(assembly.Location);
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file));
+        if (!hash.Equals(selected.Bundle.Files[selected.Bundle.ApiAssembly], StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The active Core API differs from the selected Core package.");
+        return assembly;
+    }
+#elif CORE_MANIFEST_LOADING
     private static Assembly RequireLoaded(Mod mod, string path)
     {
         var assembly = mod.assemblies.SingleOrDefault(item => !item.IsDynamic
@@ -272,6 +306,7 @@ public static class Bootstrap
 #endif
 }
 
+#if !CORE_MANIFEST_LOADING && !CORE_PUBLIC_WORKSHOP
 [HarmonyPatch(typeof(ReflectionHelper), nameof(ReflectionHelper.ModTypes), MethodType.Getter)]
 internal static class ModTypesBridge
 {
@@ -290,3 +325,4 @@ internal static class SubtypeBridge
             __result = __result.Concat(Bootstrap.RuntimeTypes.Where(t => !t.IsAbstract && !t.IsInterface && parentType.IsAssignableFrom(t))).Distinct();
     }
 }
+#endif
