@@ -23,6 +23,11 @@ try {
  int result=await new GenericModel().Result();
  if(result!=42)throw new Exception("Generic result changed");
  Console.WriteLine("PASS Task<int> model installation and result");
+ var overloads = typeof(GenericModel).GetMethods().Where(m => m.Name == nameof(GenericModel.Overloaded)).ToArray();
+ if (overloads.Length != 3 || overloads.Any(method => installed.Contains(method) == method.ContainsGenericParameters))
+  throw new Exception("Only the closed overload should be patched");
+ if (await new GenericModel().Overloaded() != 21) throw new Exception("Closed overload result changed");
+ Console.WriteLine("PASS generic overloads do not interrupt model hook installation");
  if(args.Length>0){
   var patched=(HashSet<MethodInfo>)AccessTools.Field(typeof(ModelExecutionModule),"_patched").GetValue(module)!;
   var fixture=Assembly.LoadFrom(args[0]).GetType("SignatureModel")!;
@@ -33,7 +38,15 @@ try {
  }
 } catch(Exception error) {Console.WriteLine("FAIL Task<int> model installation: "+error);Environment.ExitCode=1;}
 
-public sealed class GenericModel : AbstractModel { public override bool ShouldReceiveCombatHooks => true;public Task<int> Result()=>Task.FromResult(42);public Task Throws()=>Task.FromException(new IOException("model-body")); }
+public sealed class GenericModel : AbstractModel
+{
+ public override bool ShouldReceiveCombatHooks => true;
+ public Task<int> Result() => Task.FromResult(42);
+ public Task Throws() => Task.FromException(new IOException("model-body"));
+ public Task<int> Overloaded() => Task.FromResult(21);
+ public Task<int> Overloaded<T>() => Task.FromResult(22);
+ public Task<int> Overloaded<T, U>() => Task.FromResult(23);
+}
 public sealed class Discovery(Type? external) : ICoreDiscovery {
  public IReadOnlyList<CoreModInfo> Mods=>[];
  public IReadOnlyList<CoreModelInfo> Models=> (external==null ? Array.Empty<CoreModelInfo>() : new[]{new CoreModelInfo("signature","model","Fixture","1",external)}).Concat(new CoreModelInfo[]{new("generic","model","Fixture","1",typeof(GenericModel)),new("inherited","card","Fixture","1",typeof(InheritedCard))}).ToArray();

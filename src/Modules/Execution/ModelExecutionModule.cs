@@ -75,14 +75,17 @@ public sealed class ModelExecutionModule : ICoreModule, IModelExecutionScopes, I
                 var method = candidate;
                 try
                 {
-                    method = AccessTools.DeclaredMethod(candidate.DeclaringType, candidate.Name,
-                        candidate.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+                    if (method.ReflectedType != method.DeclaringType)
+                        method = (MethodInfo)MethodBase.GetMethodFromHandle(method.MethodHandle, method.DeclaringType!.TypeHandle)!;
                     // Compiler callbacks are implementation details, not model entry points.
                     // Their containing hook or named async method already owns the scope.
                     if (method.IsPrivate && !method.IsVirtual
                         && method.IsDefined(typeof(CompilerGeneratedAttribute), false)) continue;
-                    if (method.IsAbstract || method.ContainsGenericParameters || !typeof(Task).IsAssignableFrom(method.ReturnType)
-                        || method.GetMethodBody() == null) continue;
+                    if (method.IsAbstract || method.ContainsGenericParameters || !typeof(Task).IsAssignableFrom(method.ReturnType))
+                        continue;
+                    // Resolve parameter types before Harmony inspects an external model's signature.
+                    _ = method.GetParameters();
+                    if (method.GetMethodBody() == null) continue;
                 }
                 catch (TypeLoadException error) when (method.Module.Assembly != typeof(RuntimeEntry).Assembly
                     && method.Module.Assembly != typeof(CardModel).Assembly)
