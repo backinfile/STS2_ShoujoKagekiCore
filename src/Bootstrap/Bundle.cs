@@ -29,6 +29,8 @@ public sealed record CoreBundle
     public string BaseLibMinimumVersion { get; init; } = "";
     public string ResourceVersion { get; init; } = "";
     public string ResourcePack { get; init; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ManifestLoading { get; init; }
     public int SaveProtocol { get; init; }
     public int NetworkProtocol { get; init; }
     public string[] Features { get; init; } = [];
@@ -92,6 +94,7 @@ public static class BundleSelection
         if (manifest.RootElement.GetProperty("id").GetString() != "ShoujoKagekiCore"
             || manifest.RootElement.GetProperty("version").GetString() != bundle.ReleaseVersion)
             throw new InvalidDataException("Core manifest and bundle release identity differ.");
+        if (bundle.ManifestLoading) ValidateManifestLoading(bundle, manifest.RootElement);
         var api = AssemblyName.GetAssemblyName(ResolvePath(root, bundle.ApiAssembly));
         if (api.Name != "ShoujoKagekiCore.Api.V1" || api.Version != new Version(1, 0, 0, 0))
             throw new InvalidDataException("Unexpected Core API assembly identity.");
@@ -122,6 +125,30 @@ public static class BundleSelection
         if (pack.Read(magic) != 4 || !magic.SequenceEqual("GDPC"u8)) throw new InvalidDataException("Core resource pack is invalid.");
         var fingerprint = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(bundle, JsonOptions))));
         return new BundleCandidate(Path.GetFullPath(root), source, bundle, fingerprint);
+    }
+
+    private static void ValidateManifestLoading(CoreBundle bundle, JsonElement manifest)
+    {
+        if (bundle.Targets.Count != 1 || !bundle.Targets.TryGetValue("beta", out var target)
+            || SemVersion.Parse(target.MinimumGameVersion).CompareTo(SemVersion.Parse("0.115.0")) < 0
+            || !manifest.TryGetProperty("min_game_version", out var minVersion)
+            || minVersion.GetString() != target.MinimumGameVersion
+            || manifest.GetProperty("has_dll").GetBoolean() != true || manifest.GetProperty("has_pck").GetBoolean()
+            || bundle.LegacyApiAssembly != null)
+            throw new InvalidDataException("Manifest-loaded Core requires a single supported game target and root bootstrap.");
+
+        CheckManifestFiles(manifest, "extra_dlls", [bundle.ApiAssembly, target.Assembly], ".dll");
+        CheckManifestFiles(manifest, "extra_pcks", [bundle.ResourcePack], ".pck");
+    }
+
+    private static void CheckManifestFiles(JsonElement manifest, string property, string[] expected, string extension)
+    {
+        if (!manifest.TryGetProperty(property, out var files) || files.ValueKind != JsonValueKind.Array
+            || !files.EnumerateArray().Select(file => file.GetString()).SequenceEqual(expected)
+            || expected.Distinct(StringComparer.OrdinalIgnoreCase).Count() != expected.Length
+            || expected.Any(file => !file.EndsWith(extension, StringComparison.Ordinal)
+                || !file.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')))
+            throw new InvalidDataException($"Core manifest {property} must match the bundle's file names in load order.");
     }
 
     public static BundleCandidate ValidateStrict(string root, string source)

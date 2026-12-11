@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Reflection;
+#if !CORE_MANIFEST_LOADING
 using System.Runtime.Loader;
+#endif
 using Godot;
 using Godot.Bridge;
 using HarmonyLib;
@@ -145,11 +147,22 @@ public static class Bootstrap
         }
         startup.Stage = "bundle selection";
         var candidates = new List<BundleCandidate>();
+#if CORE_MANIFEST_LOADING
+        var activeBundle = BundleSelection.Validate(_logicalMod.path, _logicalMod.modSource.ToString());
+        if (!activeBundle.Bundle.ManifestLoading)
+            throw new InvalidDataException("The game-loaded Core requires a manifest-loaded package.");
+        candidates.Add(activeBundle);
+#else
         foreach (var mod in ModManager.Mods.Where(x => x.manifest?.id == ModId && Eligible(x)))
         {
-            try { candidates.Add(BundleSelection.Validate(mod.path, mod.modSource + ":" + Path.GetFullPath(mod.path))); }
+            try
+            {
+                var candidate = BundleSelection.Validate(mod.path, mod.modSource + ":" + Path.GetFullPath(mod.path));
+                if (!candidate.Bundle.ManifestLoading) candidates.Add(candidate);
+            }
             catch (Exception error) { Log.Warn($"[Core candidate rejected] {mod.modSource} {error.Message}"); }
         }
+#endif
         startup.Stage = "game ABI";
         var compatibleTarget = DetectRuntimeTarget();
         startup.Stage = "bundle selection";
@@ -166,9 +179,14 @@ public static class Bootstrap
             Log.Warn($"[Core startup] Game {startup.Game} is newer than the reference range; trying ABI-compatible {target.Name} runtime built for {startup.Baseline}.");
 
         startup.Stage = "assembly preflight";
+#if CORE_MANIFEST_LOADING
+        startup.Api = RequireLoaded(_logicalMod, BundleSelection.ResolvePath(selected.Root, selected.Bundle.ApiAssembly));
+        startup.Runtime = RequireLoaded(_logicalMod, BundleSelection.ResolvePath(selected.Root, target.Target.Assembly));
+#else
         var context = AssemblyLoadContext.GetLoadContext(typeof(Bootstrap).Assembly) ?? AssemblyLoadContext.Default;
         startup.Api = LoadExact(context, BundleSelection.ResolvePath(selected.Root, selected.Bundle.ApiAssembly));
         startup.Runtime = LoadExact(context, BundleSelection.ResolvePath(selected.Root, target.Target.Assembly));
+#endif
         _ = startup.Api.GetTypes();
         var types = startup.Runtime.GetTypes();
         var entry = startup.Runtime.GetType("ShoujoKageki.Core.Runtime.RuntimeEntry", true)!;
@@ -176,6 +194,7 @@ public static class Bootstrap
             [typeof(string), typeof(string), typeof(string)], null)
             ?? throw new MissingMethodException(entry.FullName, "Initialize");
 
+#if !CORE_MANIFEST_LOADING
         startup.Stage = "discovery bridges";
         bridges.CreateClassProcessor(typeof(ModTypesBridge)).Patch();
         bridges.CreateClassProcessor(typeof(SubtypeBridge)).Patch();
@@ -183,6 +202,7 @@ public static class Bootstrap
         startup.Stage = "resource registration";
         if (!ProjectSettings.LoadResourcePack(BundleSelection.ResolvePath(selected.Root, selected.Bundle.ResourcePack), true))
             throw new InvalidDataException("Core 公共资源包挂载失败。");
+#endif
         ScriptManagerBridge.LookupScriptsInAssembly(startup.Runtime);
 
         startup.Stage = "native association";
@@ -191,9 +211,11 @@ public static class Bootstrap
         _logicalMod.manifest!.version = startup.Release;
         foreach (var duplicate in ModManager.Mods.Where(x => x != _logicalMod && x.manifest?.id == ModId && Eligible(x)))
             duplicate.state = ModLoadState.DisabledDuplicate;
+#if !CORE_MANIFEST_LOADING
         var associate = typeof(ModManager).GetMethod("AssociateAssemblyWithMod", [typeof(string), typeof(Assembly)]);
         associate?.Invoke(null, [ModId, startup.Api]);
         associate?.Invoke(null, [ModId, startup.Runtime]);
+#endif
 
         startup.Stage = "runtime initialization";
         initialize.Invoke(null, [startup.Release, startup.Game, startup.Fingerprint]);
@@ -226,6 +248,15 @@ public static class Bootstrap
         return action != null ? "beta" : owner != null ? "main" : "stable";
     }
 
+#if CORE_MANIFEST_LOADING
+    private static Assembly RequireLoaded(Mod mod, string path)
+    {
+        var assembly = mod.assemblies.SingleOrDefault(item => !item.IsDynamic
+            && !string.IsNullOrEmpty(item.Location)
+            && Path.GetFullPath(item.Location).Equals(path, StringComparison.OrdinalIgnoreCase));
+        return assembly ?? throw new InvalidDataException($"Game did not load {Path.GetFileName(path)} from the selected Core package.");
+    }
+#else
     private static Assembly LoadExact(AssemblyLoadContext context, string path)
     {
         var identity = AssemblyName.GetAssemblyName(path);
@@ -238,6 +269,7 @@ public static class Bootstrap
         }
         return context.LoadFromAssemblyPath(path);
     }
+#endif
 }
 
 [HarmonyPatch(typeof(ReflectionHelper), nameof(ReflectionHelper.ModTypes), MethodType.Getter)]
