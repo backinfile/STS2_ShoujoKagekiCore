@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><AssemblyName>ShoujoKagekiCore</AssemblyName><Version>1.0.0</Version></PropertyGroup>
+ <PropertyGroup Condition="'$(CoreManifestLoading)' == 'true'">
+  <DefineConstants>$(DefineConstants);CORE_MANIFEST_LOADING</DefineConstants>
+ </PropertyGroup>
  <Import Project="../../build/GameReferences.props" />
 </Project>

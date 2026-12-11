@@ -1,6 +1,6 @@
 {
   "title": "ShoujoKagekiCore",
-  "description": "少女歌剧系列 Mod 共用的基础 Mod，提供闪耀、公共配置、音乐播放器和数据服务。",
+  "description": "让同一作者维护的多个少女歌剧 Mod 共用「闪耀」关键字及其规则，并提供公共配置、音乐播放器和数据服务。",
   "visibility": "public",
   "changeNote": null,
   "tags": ["Tools & APIs"],

@@ -1,16 +1,16 @@
 # ShoujoKagekiCore 使用说明
 
-本文面向使用 Core 的玩家和 Mod 作者，说明 Core 2.0.10 的能力、配置与 API V1 接入方式。SDK 随完整 Core 构建产物提供。
+本文面向使用 Core 的玩家和 Mod 作者，说明 Core 2.1.0 的能力、配置与 API V1 接入方式。兼容包附带 SDK，原生清单包的 SDK 单独提供。
 
-Core 2.0.10 的游戏清单只发布 `ShoujoKagekiCore`，显示名为「少女歌剧ShoujoKageki」。Karen v1.0.3 最低要求 Core 2.0.3。Junna 需使用依赖新 Mod ID 的版本。首次启动会在新配置缺失时继承旧配置，保留已有对局的 Core 存档字段。
+Core 2.1.0 的游戏清单只发布 `ShoujoKagekiCore`，显示名为「少女歌剧ShoujoKageki」。Karen v1.0.3 最低要求 Core 2.0.3。Junna 需使用依赖新 Mod ID 的版本。首次启动会在新配置缺失时继承旧配置，保留已有对局的 Core 存档字段。
 
-手动升级时，先把旧 Core 整个目录移出游戏加载路径，再解压 2.0.10。直接覆盖 2.0.1 会留下兼容清单。若安装了内嵌 Core 1.x 的旧版 Karen 工坊包，也需更新该工坊项目或移除旧包。
+手动升级时，先把旧 Core 整个目录移出游戏加载路径，再解压 2.1.0。直接覆盖 2.0.1 会留下兼容清单。若安装了内嵌 Core 1.x 的旧版 Karen 工坊包，也需更新该工坊项目或移除旧包。
 
 引导、服务端、存档与发布方面的实现约定见 [Core 实现文档](docs/IMPLEMENTATION.md)。[GitHub 仓库](https://github.com/backinfile/STS2_ShoujoKagekiCore)
 
 ## 1. Core 提供的能力
 
-Core 是少女歌剧系列 Mod 共用的基础 Mod，作为独立创意工坊 Mod 发布。Karen 的工坊包内嵌 Core；Junna 及其他依赖 Core 的 Mod 通过创意工坊依赖取得 Core。
+Core 的主要用途是在同一作者维护的多个少女歌剧 Mod 中共享「闪耀」关键字。Karen、Junna 等角色通过 Core API 接入，统一使用闪耀计次、耗尽和存档规则，各自实现自己的牌效。Core 作为独立创意工坊 Mod 发布。Karen 的工坊包内嵌 Core；Junna 及其他依赖 Core 的 Mod 通过创意工坊依赖取得 Core。
 
 | 能力 | 默认行为 |
 | --- | --- |
@@ -28,7 +28,7 @@ Core 是少女歌剧系列 Mod 共用的基础 Mod，作为独立创意工坊 Mo
 | 少女歌剧工作台 | 在 Core、华恋、纯那之间切换，维护设计内容；[工作台与接入说明](tools/workbench/README.md) |
 | 作者工具 | 按发行能力提供卡牌导出、重放、移牌与音频辅助 |
 
-Core 支持《杀戮尖塔 2》正式版与测试版。当前适配正式版 0.111.1、旧正式版 0.107.1、测试版 0.113.0 及 BaseLib 3.4.8。BaseLib 3.4.8 需同时安装官方发行包中的 BaseLibCompatibilityHelper DLL 与清单。
+Core 兼容包适配正式版 v0.111.1、旧正式版 v0.107.1 和测试版 v0.113.0。原生清单包以测试版 v0.115.0 为起点，由游戏加载 Core 的程序集和资源。BaseLib 需同时安装官方发行包中对应的 BaseLibCompatibilityHelper DLL 与清单。
 
 游戏更新后，Core 默认尝试加载不高于当前游戏版本的最新 Runtime 基线；同一基线选择满足全部角色要求的最新 Core。`maximumGameVersion` 保留构建参考范围，后续版本不会仅因超过它而被拦截。依赖、API、能力和包完整性仍会核对。
 
@@ -53,7 +53,7 @@ Core 支持《杀戮尖塔 2》正式版与测试版。当前适配正式版 0.1
 
 ### 2.2 多角色与更新
 
-独立 Core 与 Karen 内嵌 Core 同时安装时，引导器选择满足已启用角色要求的共同兼容版本。Core 的逻辑 Mod ID 固定为 `ShoujoKagekiCore`，公共配置和共享状态按这个身份管理。
+独立 Core 与 Karen 内嵌 Core 同时安装时，兼容包由引导器选择满足已启用角色要求的版本。原生清单包使用本体选中的 Core，初始化前核对各角色要求。Core 的逻辑 Mod ID 固定为 `ShoujoKagekiCore`，公共配置和共享状态按这个身份管理。
 
 独立 Core 随其工坊订阅更新，Karen 内嵌 Core 随 Karen 订阅更新。游戏启动后，本次进程使用选定的 Core 业务版本，更新在下次启动时采用。角色与 Core 的接口要求在启动阶段检查，版本信息和具体缺失能力通过诊断状态提供。
 
