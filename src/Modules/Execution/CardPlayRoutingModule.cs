@@ -24,8 +24,13 @@ public sealed class CardPlayRoutingModule : ICoreModule, ICardPlayRouting, ICard
         context.Services.Add<ICardPlayRouting>(this);
         context.Services.Add<ICardEffectRouting>(this);
         context.Services.Add<ICardPayloadRouting>(this);
-        context.ModelsReady += Install;
+        context.ModelsReady += () =>
+        {
+            _modelsReady = true;
+            if (_routes.Count != 0) Install();
+        };
     }
+    private bool _modelsReady;
     private bool _installed;
     private void Install()
     {
@@ -56,6 +61,7 @@ public sealed class CardPlayRoutingModule : ICoreModule, ICardPlayRouting, ICard
     {
         ArgumentNullException.ThrowIfNull(middleware);
         ArgumentNullException.ThrowIfNull(destination);
+        if (_modelsReady) Install();
         var route = new Route(middleware, destination);
         _routes.Add(route);
         return new Registration(() => _routes.Remove(route));
@@ -83,16 +89,67 @@ public sealed class CardPlayRoutingModule : ICoreModule, ICardPlayRouting, ICard
         }
     }
     private static bool IsRitsuDispatch(MethodInfo method)
+        => method.DeclaringType?.FullName == "STS2RitsuLib.Cards.CardOnPlayHook" && method.Name == "RunCardOnPlayHooks";
+
+    private static bool IsEffectDelegate(MethodInfo method)
+        => method.Name == "Invoke" && method.DeclaringType != null
+            && typeof(Delegate).IsAssignableFrom(method.DeclaringType) && method.ReturnType == typeof(Task)
+            && method.GetParameters().Select(parameter => parameter.ParameterType)
+                .SequenceEqual(new[] { typeof(CardModel), typeof(PlayerChoiceContext), typeof(CardPlay) });
+
+    private static bool AdaptCachedEffect(MethodInfo bridge)
     {
-        if (method.DeclaringType?.FullName == "STS2RitsuLib.Cards.CardOnPlayHook" && method.Name == "RunCardOnPlayHooks") return true;
-        // BWPxing 1.0.7 retains the dispatcher in a delegate, beyond a direct IL call.
-        // Verify the captured target; RitsuBoundary still adapts its original effect.
-        return method.DeclaringType?.FullName == "BWPxing.Compatibility.CardPlayContext"
-            && method.Name == "PlayWithRitsuHooks" && method.IsStatic && method.ReturnType == typeof(Task)
-            && method.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(CardModel), typeof(PlayerChoiceContext), typeof(CardPlay) })
-            && AccessTools.Field(method.DeclaringType, "_ritsuHooks")?.GetValue(null) is Delegate captured
-            && captured.Method.DeclaringType?.FullName == "STS2RitsuLib.Cards.CardOnPlayHook"
-            && captured.Method.Name == "RunCardOnPlayHooks";
+        if (!bridge.IsStatic || bridge.ReturnType != typeof(Task) || bridge.DeclaringType == null
+            || bridge.DeclaringType.Assembly == typeof(CardModel).Assembly
+            || bridge.DeclaringType.Assembly == typeof(CardPlayRoutingModule).Assembly
+            || !bridge.GetParameters().Select(p => p.ParameterType).SequenceEqual(
+                new[] { typeof(CardModel), typeof(PlayerChoiceContext), typeof(CardPlay) })) return false;
+
+        // BWPxing captures the dispatcher inside a closure passed to its context helper.
+        if (bridge.DeclaringType.FullName == "BWPxing.Compatibility.CardPlayContext" && bridge.Name == "PlayWithRitsuHooks")
+            return AccessTools.Field(bridge.DeclaringType, "_ritsuHooks")?.GetValue(null) is Delegate captured
+                && IsRitsuDispatch(captured.Method);
+
+        if (bridge.ContainsGenericParameters || bridge.GetMethodBody() == null) return false;
+        var code = PatchProcessor.GetCurrentInstructions(bridge);
+        var dispatch = AccessTools.Method(typeof(CardPlayRoutingModule), nameof(DispatchFromHook));
+        var calls = code.Where(i => i.operand is MethodInfo m && i.Calls(m) && (m == dispatch || IsEffectDelegate(m))).ToArray();
+        if (calls.Length is < 1 or > 2 || code.Any(i => i.operand is MethodInfo m &&
+            (IsRitsuDispatch(m) || m.DeclaringType == typeof(CardModel) && m.Name == "OnPlay"))) return false;
+
+        if (calls.Any(i => i.Calls(dispatch))) return calls.Length == 1;
+
+        // Two calls are safe only when the cached dispatcher bypasses a native null fallback.
+        int first = code.IndexOf(calls[0]);
+        if (first < 4 || !ForwardsArguments(first)) return false;
+        var direct = ReadTarget(first - 4, calls[0]);
+        if (calls.Length == 1)
+        {
+            if (direct != null && IsRitsuDispatch(direct)) return true;
+            return IsNative(direct) && ForwardedCardCall.Adapt(bridge, m => m == (MethodInfo)calls[0].operand, dispatch);
+        }
+
+        int second = code.IndexOf(calls[1]);
+        return IsNative(direct) && first >= 8 && second == first + 6 && ForwardsArguments(second)
+            && code[first + 1].opcode == OpCodes.Ret
+            && code[first - 7].IsStloc() && code[first - 6].IsLdloc() && code[second - 4].IsLdloc()
+            && code[first - 7].LocalIndex() == code[first - 6].LocalIndex()
+            && code[first - 7].LocalIndex() == code[second - 4].LocalIndex()
+            && (code[first - 5].opcode == OpCodes.Brtrue || code[first - 5].opcode == OpCodes.Brtrue_S)
+            && code[first - 5].operand is Label label && code[second - 4].labels.Contains(label)
+            && ReadTarget(first - 8, calls[1]) is { } cached && IsRitsuDispatch(cached);
+
+        bool ForwardsArguments(int index) => code[index - 3].IsLdarg(0) && code[index - 2].IsLdarg(1)
+            && code[index - 1].IsLdarg(2);
+
+        bool IsNative(MethodInfo? target) => target?.DeclaringType == typeof(CardModel) && target.Name == "OnPlay"
+            && code[first - 4].operand is FieldInfo { IsInitOnly: true };
+
+        MethodInfo? ReadTarget(int index, CodeInstruction call)
+            => code[index].opcode == OpCodes.Ldsfld && code[index].operand is FieldInfo field
+                && field.DeclaringType == bridge.DeclaringType && field.FieldType == ((MethodInfo)call.operand).DeclaringType
+                && field.GetValue(null) is Delegate { Target: null } target && target.GetInvocationList().Length == 1
+                ? target.Method : null;
     }
     private sealed class Payload(Route[] routes, int index,
         Func<CardModel, PlayerChoiceContext, CardPlay, Task> original) : ICardEffectPayload
@@ -135,7 +192,7 @@ public sealed class CardPlayRoutingModule : ICoreModule, ICardPlayRouting, ICard
                 if (instruction.Calls(AccessTools.Method(typeof(CardPlayRoutingModule), nameof(Dispatch)))) effects++;
                 if (instruction.Calls(AccessTools.Method(typeof(CardPlayRoutingModule), nameof(Result)))) results++;
                 if (instruction.operand is MethodInfo hook && IsRitsuDispatch(hook)) effects++;
-                if (instruction.operand is MethodInfo { DeclaringType: var type, Name: var name } && type == typeof(CardModel))
+                else if (instruction.operand is MethodInfo { DeclaringType: var type, Name: var name } && type == typeof(CardModel))
                 {
                     string? replacement = name switch
                     {
@@ -153,12 +210,11 @@ public sealed class CardPlayRoutingModule : ICoreModule, ICardPlayRouting, ICard
                         instruction.opcode = OpCodes.Call; instruction.operand = AccessTools.Method(typeof(CardPlayRoutingModule), replacement);
                     }
                 }
-                else if (instruction.operand is MethodInfo forwarded && !IsRitsuDispatch(forwarded) &&
-                    (ForwardedCardCall.Adapt(forwarded,
+                else if (instruction.operand is MethodInfo forwarded &&
+                    (AdaptCachedEffect(forwarded) || ForwardedCardCall.Adapt(forwarded,
                         call => call.DeclaringType == typeof(CardModel) && call.Name == "OnPlay",
                         AccessTools.Method(typeof(CardPlayRoutingModule), nameof(Dispatch))) ||
-                     ForwardedCardCall.Adapt(forwarded,
-                        call => call.DeclaringType?.FullName == "STS2RitsuLib.Cards.CardOnPlayHook" && call.Name == "RunCardOnPlayHooks", null))) effects++;
+                     ForwardedCardCall.Adapt(forwarded, IsRitsuDispatch, null))) effects++;
                 yield return instruction;
             }
             if (effects != 1 || results != 1) throw BoundaryDiagnostics.Mismatch($"Core card boundaries: effects={effects}, results={results}", TargetMethod(), code);
@@ -169,11 +225,6 @@ public sealed class CardPlayRoutingModule : ICoreModule, ICardPlayRouting, ICard
         private static Type? HookType => AccessTools.TypeByName("STS2RitsuLib.Cards.CardOnPlayHook");
         private static bool Prepare() => HookType != null;
         private static MethodBase TargetMethod() => AccessTools.AsyncMoveNext(AccessTools.Method(HookType!, "RunCardOnPlayHooks"));
-        private static bool IsEffectDelegate(MethodInfo method)
-            => method.Name == "Invoke" && method.DeclaringType != null
-                && typeof(Delegate).IsAssignableFrom(method.DeclaringType) && method.ReturnType == typeof(Task)
-                && method.GetParameters().Select(parameter => parameter.ParameterType)
-                    .SequenceEqual(new[] { typeof(CardModel), typeof(PlayerChoiceContext), typeof(CardPlay) });
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             var replacement = AccessTools.Method(typeof(CardPlayRoutingModule), nameof(DispatchFromHook));

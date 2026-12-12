@@ -15,6 +15,11 @@ void Run(string name, Action test)
     catch (Exception error) { failed++; Console.WriteLine("FAIL " + name + ": " + error); }
 }
 var patcher = new Harmony("Core.ObservationChecks");
+if (args is ["--routing-only", ..])
+{
+    RoutingChecks.Run(args.Skip(1));
+    return;
+}
 Run("OBS-045 native automatic-play boundaries", () => patcher.CreateClassProcessor(typeof(CardExecutionModule).GetNestedType("NativeInvocation",BindingFlags.NonPublic)!).Patch());
 Run("OBS-046 native effect and result boundaries", () => patcher.Patch(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardModel),"OnPlayWrapper")),transpiler:new HarmonyMethod(typeof(CardPlayRoutingModule).GetNestedType("NativeBoundary",BindingFlags.NonPublic)!,"Transpiler")));
 Run("OBS-045 forwarded automatic-play boundary", () => patcher.Patch(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardCmd),"AutoPlay")),transpiler:new HarmonyMethod(typeof(ForwardedCalls),"AutoPlay") { priority=int.MaxValue }));
@@ -180,8 +185,9 @@ namespace STS2RitsuLib.Cards
     {
         public delegate Task CardOnPlayDelegate(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Cards.CardPlay play);
         public static CardOnPlayDelegate Original = (_,_,_)=>Task.CompletedTask;
+        public static bool SkipOriginal;
         public static async Task RunCardOnPlayHooks(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Cards.CardPlay play)
-        { await ForwardedCalls.DelegateEffect(Original,card,context,play); }
+        { if (!SkipOriginal) await ForwardedCalls.DelegateEffect(Original,card,context,play); }
     }
 }
 
