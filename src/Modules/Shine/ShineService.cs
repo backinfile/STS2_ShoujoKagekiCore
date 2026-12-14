@@ -111,6 +111,7 @@ public sealed partial class ShineService : IShineService, ICoreModule
         public readonly Batch? Parent = parent;
         public readonly CardModel? NativeCard = nativeCard;
         public readonly HashSet<CardModel> Debited = new(ReferenceEqualityComparer.Instance);
+        internal CardPlay? PendingEffect;
         public readonly HashSet<CardModel> NativePermits = new(ReferenceEqualityComparer.Instance);
         public PlayerChoiceContext? Choice = choice;
         public readonly HashSet<CardModel> Executed = new(ReferenceEqualityComparer.Instance);
@@ -359,19 +360,29 @@ public sealed partial class ShineService : IShineService, ICoreModule
         var lease = Instance.Enter(card, CardResolutionKind.NativePlay, choice);
         return task => Exit(task, lease);
     }
+    internal static bool TakeEffect(CardModel card, CardPlay play)
+    {
+        var batch = CurrentBatch;
+        if (batch == null || !ReferenceEquals(batch.NativeCard, card) || play == null
+            || !ReferenceEquals(batch.PendingEffect, play)) return false;
+        batch.PendingEffect = null;
+        return true;
+    }
+
     [HarmonyPatch(typeof(Hook), nameof(Hook.BeforeCardPlayed))]
     private static class NativePermitPatch
     {
         private static void Postfix(CardPlay cardPlay, ref Task __result)
         {
             var batch = ActiveBatch.Value;
-            if (batch?.NativeCard != cardPlay.Card || Instance.IsDeferredResolution(cardPlay.Card)) return;
-            __result = Arm(__result, batch, cardPlay.Card);
+            if (batch?.NativeCard != cardPlay.Card) return;
+            __result = Arm(__result, batch, cardPlay);
         }
-        private static async Task Arm(Task task, Batch batch, CardModel card)
+        private static async Task Arm(Task task, Batch batch, CardPlay play)
         {
             await task;
-            batch.NativePermits.Add(card);
+            batch.PendingEffect = play;
+            if (!Instance.IsDeferredResolution(play.Card)) batch.NativePermits.Add(play.Card);
         }
     }
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardPlayed))]
@@ -379,6 +390,8 @@ public sealed partial class ShineService : IShineService, ICoreModule
     {
         private static void Postfix(PlayerChoiceContext choiceContext, CardPlay cardPlay, ref Task __result)
         {
+            if (CurrentBatch is { } batch && ReferenceEquals(batch.PendingEffect, cardPlay))
+                batch.PendingEffect = null;
             if (Instance.IsDeferredResolution(cardPlay.Card) || ActiveBatch.Value?.Executed.Contains(cardPlay.Card) != true) return;
             __result = Notify(__result, choiceContext, cardPlay);
         }

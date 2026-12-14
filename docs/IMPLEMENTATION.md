@@ -973,13 +973,13 @@ PlayerChoices.ChooseIndex(context, player, optionCount, selectLocal) 统一自�
 
 ## 1.6 牌效载体、研究规则与卡面导出
 
-三个牌效路由接口共享一次安装。模型就绪时没有注册就跳过，之后首次注册再安装。读取 `ICardPayloadRouting.Native` 不触发安装。RitsuLib 的前置监听器合并取消结果后，Core 才在 `RunCardOnPlayHooks` 调用原牌效的位置进入路由，已取消的牌不会部署。BaseLib 的 `CardModifier.OnPlay` 在原牌效之后调用，无法延迟原牌效。
-
-外部包装器用静态委托保存牌效时，Core 核对实际调用的字段、目标和参数。原生委托在调用处接入，保留外层特殊牌分支。缓存的 RitsuLib 调度器由内部牌效入口接入一次。包装器同时含原生备用调用时，须确认它仅在缓存为空时执行。
-
 `CardPlayRoutingModule` 将旧两种中间件适配到 `ICardEffectPayload`，使用不可变的剩余路由快照和可绑定卡牌的终端调用。复制箭矢在实际结算时使用副本、当前选择上下文和独立闪耀预算，保留目标、等待、重放次数及投入数据。API V1 旧接口与异常身份保持兼容。
 
-自动出牌与牌效路由在外部普通／异步转发包装中定位唯一的真实调用，保留包装代码及第三方前后钩子。未找到唯一边界时继续报告安装失败。全模型安装先读取方法 IL；第三方失效成员引用按具体方法及程序集记录原异常，其余有效模型继续安装，成功后才登记已安装状态。
+正常出牌在 `Hook.BeforeCardPlayed` 成功返回后，将本次 `CardPlay` 记录到原生批次。`ModelExecutionModule` 在同一张牌的 `OnPlay` 入口消费一次许可，先运行路由，再进入模型和闪耀结算。立即转发沿用当前调用，延迟任务和副本通过绑定的卡牌执行。第三方取消牌效时，未消费的许可随出牌收尾清除。外部包装若完全替换原牌效，或改用另一个 `CardPlay` 实例，不会触发该次路由。
+
+出牌去向独立处理。模型就绪且至少有一个路由注册时，`CardPlayRoutingModule` 在 `OnPlayWrapper` 中接入唯一的原生去向查询。仅访问 `Native` 不会安装该补丁。
+
+自动出牌仍在外部普通／异步转发包装中定位唯一的真实调用。全模型安装先读取方法 IL；第三方失效成员引用按具体方法及程序集记录原异常，其余有效模型继续安装，成功后才登记已安装状态。
 
 Junna 的 `ResearchRules` 显式定义三组研究主牌、成员、计数来源、上限和描述展示。JK148 使用永久额外次数且无上限，JK184 使用同一字段并封顶 6；两者保留获得批次关联、永久成员去重和战斗副本投影。JK314 沿用同步后 main 的公共耗尽档案规则，统计跨批次的 JK122B，超过 3 张继续增加，独立于永久及外部强化次数；旧 JunnaDepletedPartners 字段继续注册供历史存档读取。
 
@@ -1014,5 +1014,3 @@ Core 提供共享稀有遗物花朵，沿用模型名与存档 ID `KAREN_FLOWER_
 ## 共享诅咒“存在于舞台的理由”
 
 `src/Modules/Shine/CoreStageReason.cs` 使用 BaseLib 的 `Pool(CurseCardPool)` 注册到全局诅咒池，`CustomID("KAREN_STAGE_REASON")` 保留旧对局、历史与耗尽档案的模型身份。规则沿用 1 费、诅咒、消耗、闪耀 3、不可升级及无额外牌效；图片和中英日本地化原值迁入 Core。它不属于角色池、无色池或 Token 池，因此不进入这些池的随机奖励与闪耀奖励候选。Karen 同步移除旧模型、图片、本地化与池注入，并将最低 Core 依赖提高至 1.9.5。
-
-百闻牌 1.0.7 的 `CardPlayContext.PlayWithRitsuHooks` 缓存原 RitsuLib 分发器委托。Core 在目标与签名匹配时保留该包装器，由 RitsuBoundary 处理内部原牌效，避免丢失百闻牌上下文及重复执行中间件。

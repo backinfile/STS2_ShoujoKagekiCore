@@ -122,6 +122,7 @@ public sealed class ModelExecutionModule : ICoreModule, IModelExecutionScopes, I
     }
     private sealed class Invocation : IDisposable
     {
+        internal CardPlayRoutingModule.EffectFrame? Frame;
         internal readonly CommandEffectScope Effects = new();
         internal readonly List<IDisposable> Scopes = [];
         internal readonly List<Func<Task, Task>> Completions = [];
@@ -149,26 +150,50 @@ public sealed class ModelExecutionModule : ICoreModule, IModelExecutionScopes, I
     }
     private static void ModelPrefix(object? __instance, MethodBase __originalMethod, out Invocation __state)
         => __state = Enter(__instance, null, __originalMethod);
-    private static void CardPrefix(CardModel __instance, PlayerChoiceContext __0, CardPlay __1, MethodBase __originalMethod, out Invocation __state)
+    private static bool CardPrefix(CardModel __instance, ref PlayerChoiceContext __0, ref CardPlay __1,
+        MethodBase __originalMethod, ref Task __result, out Invocation? __state)
     {
-        __state = Enter(__instance, __1, __originalMethod);
+        __state = null;
+        CardPlayRoutingModule.EffectFrame? frame = null;
+        if (CardPlayRoutingModule.HasRoutes && Shine.ShineService.TakeEffect(__instance, __1))
+        {
+            frame = new();
+            var routed = frame.Start(__instance, __0, __1);
+            if (frame.Play == null)
+            {
+                __result = routed;
+                return false;
+            }
+            __0 = frame.Choice!;
+            __1 = frame.Play;
+        }
         try
         {
+            __state = Enter(__instance, __1, __originalMethod);
+            __state.Frame = frame;
             foreach (var begin in _instance._native)
                 if (begin(__instance, __0, __1) is { } complete) __state.Completions.Add(complete);
+            return true;
         }
-        catch (Exception error) { Cleanup.Run([__state.Dispose], error); throw; }
+        catch (Exception error)
+        {
+            frame?.Fail(error);
+            if (__state != null) Cleanup.Run([__state.Dispose], error);
+            throw;
+        }
     }
     private static void ModelPostfix(ref Task __result, Invocation __state)
     {
         __result = __state.Effects.Complete(__result);
         Release(ref __result, __state);
     }
-    private static void CardPostfix(ref Task __result, Invocation __state)
+    private static void CardPostfix(ref Task __result, Invocation? __state)
     {
+        if (__state == null) return;
         __result = __state.Effects.Complete(__result);
         foreach (var complete in __state.Completions.AsEnumerable().Reverse()) __result = complete(__result);
         Release(ref __result, __state);
+        if (__state.Frame != null) __result = __state.Frame.Finish(__result);
     }
     private static void Release(ref Task result, Invocation state)
     {
@@ -176,5 +201,8 @@ public sealed class ModelExecutionModule : ICoreModule, IModelExecutionScopes, I
             result = Cleanup.Complete(result, () => ValueTask.FromException(error));
     }
     private static Exception? Finalizer(Exception? __exception, Invocation? __state)
-        => __state == null ? __exception : Cleanup.Capture([__state.Dispose], __exception);
+    {
+        if (__exception != null) __state?.Frame?.Fail(__exception);
+        return __state == null ? __exception : Cleanup.Capture([__state.Dispose], __exception);
+    }
 }

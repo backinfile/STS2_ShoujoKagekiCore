@@ -15,42 +15,14 @@ void Run(string name, Action test)
     catch (Exception error) { failed++; Console.WriteLine("FAIL " + name + ": " + error); }
 }
 var patcher = new Harmony("Core.ObservationChecks");
-if (args is ["--routing-only", ..])
+if (args is ["--routing-only"])
 {
-    RoutingChecks.Run(args.Skip(1));
+    RoutingChecks.Run().GetAwaiter().GetResult();
     return;
 }
+Run("OBS-046 card effect routing", () => RoutingChecks.Run().GetAwaiter().GetResult());
 Run("OBS-045 native automatic-play boundaries", () => patcher.CreateClassProcessor(typeof(CardExecutionModule).GetNestedType("NativeInvocation",BindingFlags.NonPublic)!).Patch());
-Run("OBS-046 native effect and result boundaries", () => patcher.Patch(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardModel),"OnPlayWrapper")),transpiler:new HarmonyMethod(typeof(CardPlayRoutingModule).GetNestedType("NativeBoundary",BindingFlags.NonPublic)!,"Transpiler")));
 Run("OBS-045 forwarded automatic-play boundary", () => patcher.Patch(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardCmd),"AutoPlay")),transpiler:new HarmonyMethod(typeof(ForwardedCalls),"AutoPlay") { priority=int.MaxValue }));
-Run("OBS-046 forwarded Ritsu delegate boundary", () => {
-    var nested=typeof(CardPlayRoutingModule).GetNestedType("RitsuBoundary",BindingFlags.NonPublic)!;
-    patcher.Patch(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(STS2RitsuLib.Cards.CardOnPlayHook),"RunCardOnPlayHooks")),transpiler:new HarmonyMethod(nested,"Transpiler"));
-});
-Run("OBS-046 forwarded native dispatcher boundary", () => {
-    var code=PatchProcessor.GetOriginalInstructions(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardModel),"OnPlayWrapper")));
-    foreach(var instruction in code)
-        if(instruction.operand is MethodInfo method && method.DeclaringType==typeof(CardModel) && method.Name=="OnPlay")
-        { instruction.opcode=System.Reflection.Emit.OpCodes.Call;instruction.operand=AccessTools.Method(typeof(ForwardedCalls),"Effect"); }
-    ((IEnumerable<CodeInstruction>)AccessTools.Method(typeof(CardPlayRoutingModule).GetNestedType("NativeBoundary",BindingFlags.NonPublic)!,"Transpiler").Invoke(null,[code])!).ToArray();
-});
-Run("OBS-046 BWPxing retained Ritsu delegate dispatcher", () => {
-    var code=PatchProcessor.GetOriginalInstructions(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardModel),"OnPlayWrapper")));
-    foreach(var i in code)
-        if(i.operand is MethodInfo m && m.DeclaringType==typeof(CardModel) && m.Name=="OnPlay")
-        { i.opcode=System.Reflection.Emit.OpCodes.Call;i.operand=AccessTools.Method(typeof(BWPxing.Compatibility.CardPlayContext),"PlayWithRitsuHooks"); }
-    ((IEnumerable<CodeInstruction>)AccessTools.Method(typeof(CardPlayRoutingModule).GetNestedType("NativeBoundary",BindingFlags.NonPublic)!,"Transpiler").Invoke(null,[code])!).ToArray();
-});
-Run("OBS-046 forwarded middleware and terminal execute once", () => {
-    var services=new ShoujoKageki.Core.Runtime.CoreServices();
-    var context=new ShoujoKageki.Core.Runtime.CoreContext(services,"test","test","");
-    var routing=new CardPlayRoutingModule();routing.Initialize(context);
-    int middleware=0,terminal=0;
-    using var registration=routing.Register((ShoujoKageki.Core.V1.CardPayloadMiddleware)((card,choice,play,next)=>{ middleware++;return next.Bind(card)(choice,play); }),_=>null);
-    STS2RitsuLib.Cards.CardOnPlayHook.Original=(_,_,_)=>{terminal++;return Task.CompletedTask;};
-    BWPxing.Compatibility.CardPlayContext.PlayWithRitsuHooks(new DeferredCard(),new MegaCrit.Sts2.Core.GameActions.Multiplayer.ThrowingPlayerChoiceContext(),null!).GetAwaiter().GetResult();
-    if(middleware!=1 || terminal!=1) throw new Exception($"middleware={middleware}, terminal={terminal}");
-});
 Run("OBS-045 opaque dispatcher retains boundary rejection", () => {
     var code=PatchProcessor.GetOriginalInstructions(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardCmd),"AutoPlay")));
     foreach(var instruction in code)
@@ -174,34 +146,10 @@ public static class ForwardedCalls
     public static Task NativePlay(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Creatures.Creature? target,bool auto,MegaCrit.Sts2.Core.Entities.Cards.ResourceInfo resources,bool skip)
         =>card.OnPlayWrapper(context,target,auto,resources,skip);
     public static Task OpaqueNativePlay(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Creatures.Creature? target,bool auto,MegaCrit.Sts2.Core.Entities.Cards.ResourceInfo resources,bool skip)=>Task.CompletedTask;
-    public static Task Effect(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Cards.CardPlay play)
-        =>STS2RitsuLib.Cards.CardOnPlayHook.RunCardOnPlayHooks(card,context,play);
-    public static Task DelegateEffect(STS2RitsuLib.Cards.CardOnPlayHook.CardOnPlayDelegate original,CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Cards.CardPlay play)
-        =>original(card,context,play);
-}
-namespace STS2RitsuLib.Cards
-{
-    public static class CardOnPlayHook
-    {
-        public delegate Task CardOnPlayDelegate(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Cards.CardPlay play);
-        public static CardOnPlayDelegate Original = (_,_,_)=>Task.CompletedTask;
-        public static bool SkipOriginal;
-        public static async Task RunCardOnPlayHooks(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Cards.CardPlay play)
-        { if (!SkipOriginal) await ForwardedCalls.DelegateEffect(Original,card,context,play); }
-    }
 }
 
 public static class SkipMovePatch
 {
     public static Task<IReadOnlyList<MegaCrit.Sts2.Core.Entities.Cards.CardPileAddResult>> Result=Task.FromResult<IReadOnlyList<MegaCrit.Sts2.Core.Entities.Cards.CardPileAddResult>>([]);
     public static bool Prefix(ref Task<IReadOnlyList<MegaCrit.Sts2.Core.Entities.Cards.CardPileAddResult>> __result){__result=Result;return false;}
-}
-
-namespace BWPxing.Compatibility
-{
-    public static class CardPlayContext
-    {
-        private static Func<CardModel,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext,MegaCrit.Sts2.Core.Entities.Cards.CardPlay,Task> _ritsuHooks = STS2RitsuLib.Cards.CardOnPlayHook.RunCardOnPlayHooks;
-        public static Task PlayWithRitsuHooks(CardModel card,MegaCrit.Sts2.Core.GameActions.Multiplayer.PlayerChoiceContext context,MegaCrit.Sts2.Core.Entities.Cards.CardPlay play) => _ritsuHooks(card,context,play);
-    }
 }

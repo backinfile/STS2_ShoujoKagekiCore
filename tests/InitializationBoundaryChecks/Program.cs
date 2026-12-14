@@ -15,25 +15,10 @@ void Run(string name,Action< Harmony,Harmony> test){
  try{test(a,b);Console.WriteLine("PASS "+name);}catch(Exception e){failures++;Console.WriteLine("FAIL "+name+": "+e);}
  finally{a.UnpatchAll(a.Id);b.UnpatchAll(b.Id);}
 }
-Run("OBS-046 repeated Core native dispatcher transpiler",(a,b)=>{
+Run("OBS-046 repeated destination patch",(a,b)=>{
  var target=AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CardModel),"OnPlayWrapper"));
- var boundary=typeof(CardPlayRoutingModule).GetNestedType("NativeBoundary",BindingFlags.NonPublic)!;
- a.Patch(target,transpiler:new HarmonyMethod(boundary,"Transpiler"));b.Patch(target,transpiler:new HarmonyMethod(boundary,"Transpiler"));
-});
-Run("OBS-046 repeated Core Ritsu delegate transpiler",(a,b)=>{
- var target=AccessTools.AsyncMoveNext(AccessTools.Method(typeof(STS2RitsuLib.Cards.CardOnPlayHook),"RunCardOnPlayHooks"));
- var boundary=typeof(CardPlayRoutingModule).GetNestedType("RitsuBoundary",BindingFlags.NonPublic)!;
- a.Patch(target,transpiler:new HarmonyMethod(boundary,"Transpiler"));b.Patch(target,transpiler:new HarmonyMethod(boundary,"Transpiler"));
-});
-Run("OBS-046 compatible delegate keeps before/effect/after once",(a,b)=>{
- var services=new CoreServices();var context=new CoreContext(services,"test","test","");var routing=new CardPlayRoutingModule();routing.Initialize(context);
- var order=new List<string>();
- using var registration=routing.Register((CardPayloadMiddleware)((card,choice,play,next)=>{order.Add("middleware");return next.Bind(card)(choice,play);}),_=>null);
- CompatibleDelegateHook.Before=()=>order.Add("before");CompatibleDelegateHook.After=()=>order.Add("after");CompatibleDelegateHook.Original=(_,_,_)=>{order.Add("effect");return Task.CompletedTask;};
- var boundary=typeof(CardPlayRoutingModule).GetNestedType("RitsuBoundary",BindingFlags.NonPublic)!;
- a.Patch(AccessTools.AsyncMoveNext(AccessTools.Method(typeof(CompatibleDelegateHook),"Run")),transpiler:new HarmonyMethod(boundary,"Transpiler"));
- CompatibleDelegateHook.Run(new BoundaryCard(),new ThrowingPlayerChoiceContext(),null!).GetAwaiter().GetResult();
- if(!order.SequenceEqual(new[]{"before","middleware","effect","after"}))throw new Exception(string.Join(",",order));
+ a.Patch(target,transpiler:new HarmonyMethod(typeof(CardPlayRoutingModule),"RouteDestination"));
+ b.Patch(target,transpiler:new HarmonyMethod(typeof(CardPlayRoutingModule),"RouteDestination"));
 });
 Run("OBS-052 generated callbacks are not automatic model entries",(a,b)=>{
  var services=new CoreServices();services.Add<ICoreDiscovery>(new CallbackDiscovery());services.Add<ICoreDiagnostics>(new CallbackDiagnostics());
@@ -86,28 +71,7 @@ Run("OBS-052 wrapper failure records the model target without replacing the exce
         WrapperFailureModel.Fail = false;
     }
 });
-Run("OBS-046 ambiguous delegates still reject with patch evidence",(a,b)=>{
- var target=AccessTools.AsyncMoveNext(AccessTools.Method(typeof(AmbiguousDelegateHook),"Run"));
- var boundary=typeof(CardPlayRoutingModule).GetNestedType("RitsuBoundary",BindingFlags.NonPublic)!;
- try{a.Patch(target,transpiler:new HarmonyMethod(boundary,"Transpiler"));}
- catch(InvalidOperationException e)when(e.Message.Contains("effects=2")&&e.Message.Contains("transpilers=[")&&e.Message.Contains("mvid=")){return;}
- throw new Exception("Ambiguous effect boundary accepted or evidence missing");
-});
 Environment.ExitCode=failures==0?0:1;
-namespace STS2RitsuLib.Cards {
- public static class CardOnPlayHook {
- public delegate Task CardOnPlayDelegate(CardModel card,PlayerChoiceContext context,CardPlay play);
- public static CardOnPlayDelegate Original=(_,_,_)=>Task.CompletedTask;
- public static async Task RunCardOnPlayHooks(CardModel card,PlayerChoiceContext context,CardPlay play){await Original(card,context,play);}
- }
-}
-
-public static class CompatibleDelegateHook {
- public static Func<CardModel,PlayerChoiceContext,CardPlay,Task> Original=(_,_,_)=>Task.CompletedTask;
- public static Action Before=()=>{};public static Action After=()=>{};
- public static async Task Run(CardModel card,PlayerChoiceContext choice,CardPlay play){Before();await Original(card,choice,play);After();}
-}
-public sealed class BoundaryCard():CardModel(0,CardType.Skill,CardRarity.Token,TargetType.Self){protected override Task OnPlay(PlayerChoiceContext context,CardPlay play)=>Task.CompletedTask;}
 public interface IGeneratedHook {Task Execute();}
 public sealed class CallbackModel:AbstractModel,IGeneratedHook {
  public override bool ShouldReceiveCombatHooks=>true;public int CallbackRuns;
@@ -145,9 +109,4 @@ public sealed class WrapperFailureModel : AbstractModel
         if (Fail) throw Failure;
         return instructions;
     }
-}
-
-public static class AmbiguousDelegateHook {
- public static Func<CardModel,PlayerChoiceContext,CardPlay,Task> First=(_,_,_)=>Task.CompletedTask,Second=(_,_,_)=>Task.CompletedTask;
- public static async Task Run(CardModel card,PlayerChoiceContext context,CardPlay play){await First(card,context,play);await Second(card,context,play);}
 }

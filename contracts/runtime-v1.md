@@ -65,7 +65,7 @@ core.requirements 可增加 characterFamily="ShoujoKageki"。SDK 对 ShoujoKagek
 API 程序集版本继续固定为 1.0.0.0，发行能力通过 core.bundle 的 apiVersion=1.1.0 和 features 声明；已有接口保持原签名，新能力通过独立接口注册。
 
 - IModelExecutionScopes.Register 在真实模型异步方法入口建立作用域。作用域在同步调用返回时恢复调用者，方法自己的异步延续保留捕获的上下文。原生出牌计次共用这一次模型扫描与挂钩。
-- ICardPlayRouting.Register 提供出牌中间件和可选结果牌区。中间件用 next(play) 继续后续处理。原生和 RitsuLib 出牌入口由 Core 统一适配，保留第三方前后回调。已有注册时在 ModelsReady 安装挂钩，之后首次注册时即时安装。
+- ICardPlayRouting.Register 提供出牌中间件和可选结果牌区。中间件用 next(play) 继续后续处理。正常出牌进入卡牌自身 OnPlay 时，Core 对同一张牌和同一个 CardPlay 实例仅分发一次。外层取消且未调用牌效时不会部署箭矢。出牌去向在模型就绪且已有注册时接入，支持晚注册。
 - ICardMovementPipeline.Register 按注册顺序等待原生移牌完成后的异步处理；CardMovement.Source 保留原生来源。ICardMovementEvents 的已有同步通知继续保留。
 - CardCopies.Preview 返回不登记到战斗的独立预览；ForDeck、ForCombat 明确创建作用域。Acquire 通过原生 CardPileCmd 获得永久牌及可选手牌实例，保留成长、升级、附魔和复制用途规定的闪耀状态，并回收未加入牌区的失败实例。
 - Presentation.CoreEffects 统一特效等级、粒子数量与重绘节奏；CanvasGeometryBatch、LightRibbon、CoreResources 为共享绘制和资源加载入口。IPileViewEffects 和 IShinePileView 提供公共牌堆表现。
