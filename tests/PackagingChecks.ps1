@@ -19,20 +19,14 @@ function Reject([scriptblock]$action, [string]$message) {
 }
 $fixture = Join-Path $scratch 'Core'
 Copy-Item -LiteralPath $CorePackage -Destination $fixture -Recurse
-Copy-Item -LiteralPath (Join-Path $root 'sdk/pack-character.ps1'), (Join-Path $root 'sdk/validate-package.ps1') -Destination (Join-Path $fixture 'sdk') -Force
-$bundle = Get-Content -LiteralPath (Join-Path $fixture 'core.bundle') -Raw -Encoding UTF8 | ConvertFrom-Json
-foreach ($relative in @('sdk/pack-character.ps1', 'sdk/validate-package.ps1')) {
-    $hash = (Get-FileHash -LiteralPath (Join-Path $fixture $relative) -Algorithm SHA256).Hash.ToLowerInvariant()
-    $bundle.files | Add-Member -NotePropertyName $relative -NotePropertyValue $hash -Force
-}
-$bundle | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $fixture 'core.bundle') -Encoding UTF8
-$null = & (Join-Path $root 'sdk/validate-package.ps1') -CorePackage $fixture -Strict
-$pack = Join-Path $fixture 'sdk/pack-character.ps1'
+$bundle = (& (Join-Path $root 'sdk/validate-package.ps1') -CorePackage $fixture -Strict).Bundle
+$pack = Join-Path $root 'sdk/pack-character.ps1'
 foreach ($modId in @('ShoujoKagekiAijoKaren', 'ShoujoKagekiJunna', 'ExampleCharacterMod')) {
     $source = Join-Path $scratch "sources/$modId"
     New-Item -ItemType Directory -Path $source -Force | Out-Null
-    [ordered]@{ id=$modId; dependencies=@(@{id='BaseLib'; min_version='3.4.7'}, @{id='ShoujoKagekiCore'; min_version='1.0.0'}) } |
+    [ordered]@{ id=$modId; has_dll=$true; has_pck=$false; dependencies=@(@{id='BaseLib'; min_version='3.4.7'}, @{id='ShoujoKagekiCore'; min_version='1.0.0'}) } |
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $source "$modId.json") -Encoding UTF8
+    if ($bundle.manifestLoading) { New-Item -ItemType File -Path (Join-Path $source "$modId.dll") | Out-Null }
     $upload = Join-Path $scratch "uploads/$modId"
     & $pack -CorePackage $fixture -CharacterDirectory $source -OutputDirectory $upload -ModId $modId
     $role = Join-Path $upload $modId
@@ -42,6 +36,10 @@ foreach ($modId in @('ShoujoKagekiAijoKaren', 'ShoujoKagekiJunna', 'ExampleChara
     Check ($requirements.modId -eq $modId -and $requirements.requiredFeatures -contains 'shine@1') "$modId requirements"
     $lock = Get-Content -LiteralPath (Join-Path $role 'core.package.lock') -Raw -Encoding UTF8 | ConvertFrom-Json
     Check ($lock.releaseVersion -eq $bundle.releaseVersion -and $lock.files.'core.bundle' -eq (Get-FileHash (Join-Path $fixture 'core.bundle')).Hash.ToLowerInvariant()) "$modId SDK lock"
+    if ($bundle.workshopBranch) {
+        Check ($lock.workshopBranch -eq $bundle.workshopBranch -and $lock.characterFiles."$modId.dll" -eq
+            (Get-FileHash -LiteralPath (Join-Path $role "$modId.dll")).Hash.ToLowerInvariant()) "$modId branch lock"
+    }
     & $pack -CorePackage $fixture -CharacterDirectory $role -OutputDirectory $upload -ModId $modId
     if ($modId -eq 'ShoujoKagekiAijoKaren') {
         Check ((Get-FileHash (Join-Path $embedded 'core.bundle')).Hash -eq (Get-FileHash (Join-Path $fixture 'core.bundle')).Hash) 'Karen embeds identical official Core'
@@ -54,6 +52,13 @@ $preview = Join-Path $scratch 'preview.png'
 [IO.File]::WriteAllBytes($preview, [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN9sAAAAASUVORK5CYII='))
 $release = Join-Path $scratch 'release'
 $prepare = Join-Path $root 'prepare-release.ps1'
+if (-not $bundle.workshopBranch) {
+    Reject { & $prepare -CorePackage $fixture -PreviewImage $preview -OutputDirectory $release } 'game-loaded Core package'
+    Write-Host "Compatibility packaging checks passed: $script:checks. Evidence: $scratch"
+    return
+}
+$otherBranch = if ($bundle.workshopBranch -eq 'public') { 'public-beta' } else { 'public' }
+Reject { & $prepare -CorePackage $fixture -PreviewImage $preview -OutputDirectory $release -WorkshopBranch $otherBranch } 'matching the Workshop branch'
 & $prepare -CorePackage $fixture -PreviewImage $preview -OutputDirectory $release -ChangeNote '定向验证'
 $workspace = Join-Path $release 'workshop'
 $validate = Join-Path $root 'tools/release/validate-workspace.ps1'
@@ -62,6 +67,7 @@ Check (-not $prepared.WorkshopId) 'first-release workspace has no item ID'
 Check ((Get-ChildItem (Join-Path $workspace 'content')).Count -eq 1) 'standalone content contains only Core'
 $config = Get-Content (Join-Path $workspace 'workshop.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 Check ($config.changeNote -eq '定向验证' -and $config.dependencies -contains 3737335127) 'release notes and BaseLib required item'
+Check ($config.minBranch -ceq $bundle.workshopBranch -and $config.maxBranch -ceq $bundle.workshopBranch) 'both branch bounds match the package'
 $summary = Get-Content (Join-Path $release 'release.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 Check ($summary.archiveSha256 -eq (Get-FileHash (Join-Path $release $summary.archive)).Hash.ToLowerInvariant()) 'archive checksum'
 $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $release $summary.archive))
@@ -95,6 +101,15 @@ Check ((& $validate -Workspace $workspace).WorkshopId -eq '1234567890') 'first u
 Reject { & $publish -Workspace $workspace -Uploader $mock -CreateNew } 'already has a Workshop ID'
 & $publish -Workspace $workspace -Uploader $mock
 Check (@(Get-Content (Join-Path $scratch 'uploader-calls.txt')).Count -eq 2) 'updates reuse the uploader workspace'
+$workshopConfig = Join-Path $workspace 'workshop.json'
+$validConfig = Get-Content -LiteralPath $workshopConfig -Raw
+$config.maxBranch = $null
+$config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $workshopConfig -Encoding UTF8
+Reject { & $publish -Workspace $workspace -Uploader $mock } 'branch bounds'
+$config.maxBranch = $otherBranch
+$config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $workshopConfig -Encoding UTF8
+Reject { & $publish -Workspace $workspace -Uploader $mock } 'branch bounds'
+$validConfig | Set-Content -LiteralPath $workshopConfig -Encoding UTF8
 $extra = Join-Path $prepared.Package.Root 'unexpected.log'
 Set-Content -LiteralPath $extra -Value 'must not upload'
 Reject { & $publish -Workspace $workspace -Uploader $mock } 'unlisted file'

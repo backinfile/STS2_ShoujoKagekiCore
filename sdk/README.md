@@ -2,12 +2,14 @@
 
 引用发行目录中 core.bundle 的 apiAssembly，关闭引用的复制本地选项。程序集版本固定为 1.0.0.0，命名空间为 ShoujoKageki.Core.V1。
 
-角色清单声明 BaseLib 3.4.8 和 ShoujoKagekiCore 2.0.2 依赖。角色构建完成后调用发行目录的 sdk/pack-character.ps1。
+角色清单声明 BaseLib 和 ShoujoKagekiCore 依赖。构建工坊角色包后调用当前分支匹配的 Core SDK。
 
 ```powershell
-& "$CorePackage/sdk/pack-character.ps1" -CorePackage $CorePackage `
+& "$CorePackage-sdk/pack-character.ps1" -CorePackage $CorePackage `
   -CharacterDirectory $CharacterDirectory -OutputDirectory $WorkshopUpload -ModId $ModId
 ```
+
+工坊包的 SDK 位于包目录同级的 `<包目录>-sdk`，手动兼容包的 SDK 位于包内 `sdk/`。SDK 记录分支、Core 文件和角色文件的哈希，`prepare-role-workshop.ps1` 使用这些数据校验上传内容及分支范围。
 
 脚本支持 CharacterDirectory 与 OutputDirectory/ModId 为同一目录，生成 core.requirements 与 core.package.lock。锁文件记录构建时校验的 Core 发行版本与摘要，运行时按所有已启用 Mod 的需求选择兼容 Core。
 
@@ -36,6 +38,6 @@ validate-package.ps1 与引导编译同一份 BundleValidation.cs 校验实现�
 
 实际卡牌选择声明 `card-picking@1`，升级后续牌效声明 `card-upgrades@1`，临时曲目与静默租约声明 `music-overrides@1`。这些增量能力要求 Core 1.4.0。角色继续保留各自牌效、箭矢调度和约定牌堆规则。
 
-角色双版本 loader 可编译共享源码 sdk/CharacterLoader.cs，通过 CoreLoaderSource 指定该文件，或由官方包内的 CoreApiPath 推导。角色入口提供 Mod ID、初始化类型和版本选择；共享实现负责程序集加载、关联和模型发现桥。此源码编入角色 DLL，不增加运行时加载依赖。
+手动兼容包的角色加载器可编译共享源码 sdk/CharacterLoader.cs，通过 CoreLoaderSource 指定该文件，或由官方包内的 CoreApiPath 推导。角色入口提供 Mod ID、初始化类型和版本选择；共享实现负责程序集加载、关联和模型发现桥。此源码编入角色 DLL，不增加运行时加载依赖。
 
 闪耀牌奖励使用 `ShineRewards.Add(player, except)`，声明 `shine-rewards@1` 并要求 Core 1.8.0。候选检查使用 `GetCandidates`，仅抽牌使用 `Roll`；任意指定牌的同款奖励显示使用 `Create`。角色可以实现 `IShineRewardEligibility` 追加掉落条件。具体规则见 [闪耀牌奖励](../docs/shine-card-rewards.md)。

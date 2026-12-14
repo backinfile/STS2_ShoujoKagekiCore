@@ -18,6 +18,10 @@ if (-not $config.title -or -not $config.description -or $config.visibility -noti
     throw 'Workshop config must include title, description and a valid visibility.'
 }
 if ($config.dependencies -notcontains 3737335127) { throw 'Core Workshop config must declare the BaseLib required item.' }
+$branch = $package.Bundle.workshopBranch
+if ($branch -notin @('public', 'public-beta') -or $config.minBranch -cne $branch -or $config.maxBranch -cne $branch) {
+    throw 'Workshop branch bounds must both match the game-loaded Core package.'
+}
 $itemIdPath = Join-Path $workspacePath 'mod_id.txt'
 $itemId = ''
 if (Test-Path -LiteralPath $itemIdPath) {

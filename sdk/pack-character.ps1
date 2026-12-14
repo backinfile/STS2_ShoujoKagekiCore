@@ -31,7 +31,8 @@ if ($bundle.manifestLoading) {
     foreach ($required in $requiredFiles) {
         if (-not (Test-Path -LiteralPath (Join-Path $source $required) -PathType Leaf)) { throw "Missing role file $required" }
     }
-    $baseline = $bundle.targets.beta.minimumGameVersion
+    $target = if ($bundle.workshopBranch -eq 'public') { $bundle.targets.main } else { $bundle.targets.beta }
+    $baseline = $target.minimumGameVersion
     if (-not $manifest.min_game_version -or [Version]$manifest.min_game_version.TrimStart('v') -lt [Version]$baseline) {
         $manifest | Add-Member -NotePropertyName min_game_version -NotePropertyValue $baseline -Force
     }
@@ -73,6 +74,14 @@ Get-ChildItem -LiteralPath $checked.Root -Recurse -File | Sort-Object FullName |
 }
 $packageLock = [ordered]@{ format=1; releaseVersion=$bundle.releaseVersion; files=$lockFiles }
 if ($bundle.manifestLoading) { $packageLock.manifestLoading = $true }
+if ($bundle.workshopBranch) {
+    $packageLock.workshopBranch = $bundle.workshopBranch
+    $packageLock.minimumGameVersion = $baseline
+    $packageLock.characterFiles = [ordered]@{}
+    foreach ($name in $requiredFiles + @("$ModId.json", 'core.requirements')) {
+        $packageLock.characterFiles[$name] = (Get-FileHash -LiteralPath (Join-Path $character $name)).Hash.ToLowerInvariant()
+    }
+}
 $packageLock | ConvertTo-Json -Depth 10 |
     Set-Content -LiteralPath (Join-Path $character 'core.package.lock') -Encoding UTF8
 $distribution = if ($embedCore) { 'embedded Core' } else { 'Core Workshop dependency' }
