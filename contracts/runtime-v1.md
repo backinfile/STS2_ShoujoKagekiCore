@@ -99,6 +99,7 @@ SDK 与引导均执行 src/Bootstrap/Bundle.cs；发行将同一源码放入 sdk
 
 - `card-picking@1` 提供实际卡牌选择，集中候选快照、数量裁剪、原生手牌／网格同步、异常收尾和牌区有效性检查。`ICardSelection` 与 `ICardOptions` 的已发布契约保持稳定。
 - `hand-picking@1` 提供 `CardPicking.PickFromHand(context, player, request)`（`IHandCardPicking`）。任选手牌时直接使用原生手牌选择，允许等待期间加入的牌，返回时只保留仍在该玩家手中的牌。需要固定候选范围时继续使用 `CardPicking.Pick`。
+- `filtered-hand-picking@1` 提供四参数重载 `CardPicking.PickFromHand(context, player, request, filter)`（`IFilteredHandCardPicking`）。原生界面按当前手牌评估条件，返回时再次检查。条件应无副作用。传入 `null` 或省略条件即可任选手牌。符合条件的手牌少于必选数时，沿用原版行为选取全部符合条件的牌。
 - `card-upgrades@1` 为同步原生升级登记后续牌效。附加牌效在升级时启动，Core 将其绑定到调用它的异步模型／原生动作，在完成和校验边界前统一等待。外部直接升级使用 `CardUpgrades.Upgrade`，展示升级沿用原模型快照。
 - `music-overrides@1` 统一临时曲目、静默优先级、嵌套恢复、淡出与场景退出清理。播放器关闭时仍按请求音量播放角色曲目，开启时沿用播放器音量与静音设置。
 - 特效通过 `CoreEffects.Register` 显式登记，可提供特效自身开关。隐藏保留处理和收尾，恢复沿用被抑制前的可见状态。

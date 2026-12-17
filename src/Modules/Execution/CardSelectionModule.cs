@@ -13,7 +13,7 @@ using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 namespace ShoujoKageki.Core.Runtime.Modules.Execution;
 
 /// <summary>Native selection and synchronization with invocation-local presentation and cleanup.</summary>
-public sealed class CardSelectionModule : ICoreModule, ICardSelection, ICardOptions, ICardPicking, IHandCardPicking
+public sealed class CardSelectionModule : ICoreModule, ICardSelection, ICardOptions, ICardPicking, IHandCardPicking, IFilteredHandCardPicking
 {
     private static readonly AsyncLocal<LocString?> Title = new();
     public string Id => "card-selection";
@@ -24,6 +24,7 @@ public sealed class CardSelectionModule : ICoreModule, ICardSelection, ICardOpti
         context.Services.Add<ICardOptions>(this);
         context.Services.Add<ICardPicking>(this);
         context.Services.Add<IHandCardPicking>(this);
+        context.Services.Add<IFilteredHandCardPicking>(this);
     }
     private static void ValidateRequest(PlayerChoiceContext context, Player player, CardPickRequest request)
     {
@@ -34,25 +35,33 @@ public sealed class CardSelectionModule : ICoreModule, ICardSelection, ICardOpti
         if (request.Minimum < 0 || request.Maximum < request.Minimum)
             throw new ArgumentOutOfRangeException(nameof(request));
     }
-    private static void ValidateSelection(CardModel[] result, Player player, CardSelectorPrefs preferences)
+    private static void ValidateSelection(CardModel[] result, Player player, int minimum, int maximum)
     {
         // Native combat selection returns empty when the final hit ends combat.
         if (result.Length == 0 && player.PlayerCombatState != null &&
             (CombatManager.Instance.IsOverOrEnding || player.Creature.IsDead)) return;
-        if (result.Length > preferences.MaxSelect || result.Length < preferences.MinSelect || result.Distinct().Count() != result.Length)
+        if (result.Length > maximum || result.Length < minimum || result.Distinct().Count() != result.Length)
             throw new InvalidOperationException("The selected cards do not match the offered selection.");
     }
-    public async Task<IReadOnlyList<CardModel>> PickFromHand(PlayerChoiceContext context, Player player, CardPickRequest request)
+    public Task<IReadOnlyList<CardModel>> PickFromHand(PlayerChoiceContext context, Player player, CardPickRequest request)
+        => PickFromHand(context, player, request, null);
+
+    public async Task<IReadOnlyList<CardModel>> PickFromHand(PlayerChoiceContext context, Player player,
+        CardPickRequest request, Func<CardModel, bool>? filter)
     {
         ValidateRequest(context, player, request);
         var hand = player.PlayerCombatState?.Hand;
-        if (hand == null || hand.IsEmpty || request.Maximum == 0) return [];
-        var preferences = new CardSelectorPrefs(request.Prompt, Math.Min(request.Minimum, hand.Cards.Count), request.Maximum);
+        if (hand == null || request.Maximum == 0) return [];
+        var preferences = new CardSelectorPrefs(request.Prompt, request.Minimum, request.Maximum);
         await using var choice = new ScopedChoiceContext(context);
-        // Turn-start effects can add cards while the native choice is suspended.
-        var result = (await CardSelectCmd.FromHand(choice, player, preferences, null, request.Source!)).ToArray();
-        ValidateSelection(result, player, preferences);
-        return result.Where(card => !card.HasBeenRemovedFromState && card.Owner == player && ReferenceEquals(card.Pile, hand)).ToArray();
+        var result = (await CardSelectCmd.FromHand(choice, player, preferences, filter, request.Source!)).ToArray();
+        // Native selection returns all matches when fewer than the minimum are available.
+        int minimum = request.Minimum;
+        if (result.Length < minimum)
+            minimum = Math.Min(minimum, filter == null ? hand.Cards.Count : hand.Cards.Count(filter));
+        ValidateSelection(result, player, minimum, request.Maximum);
+        return result.Where(card => !card.HasBeenRemovedFromState && card.Owner == player &&
+            ReferenceEquals(card.Pile, hand) && (filter == null || filter(card))).ToArray();
     }
     public async Task<IReadOnlyList<CardModel>> Pick(PlayerChoiceContext context, Player player,
         IEnumerable<CardModel> candidates, CardPickRequest request)
@@ -69,7 +78,7 @@ public sealed class CardSelectionModule : ICoreModule, ICardSelection, ICardOpti
             ? await CardSelectCmd.FromHand(choice, player, preferences, cards.Contains, request.Source!)
             : await CardSelectCmd.FromSimpleGrid(choice, cards, player, preferences);
         var result = selected.ToArray();
-        ValidateSelection(result, player, preferences);
+        ValidateSelection(result, player, preferences.MinSelect, preferences.MaxSelect);
         if (result.Any(card => !piles.ContainsKey(card)))
             throw new InvalidOperationException("The selected cards do not match the offered selection.");
         return result.Where(card => !card.HasBeenRemovedFromState && ReferenceEquals(card.Pile, piles[card])).ToArray();
