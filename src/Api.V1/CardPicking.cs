@@ -18,9 +18,17 @@ public interface ICardPicking
     Task<IReadOnlyList<CardModel>> Pick(PlayerChoiceContext context, Player player,
         IEnumerable<CardModel> candidates, CardPickRequest request);
 }
+public interface IHandCardPicking
+{
+    Task<IReadOnlyList<CardModel>> PickFromHand(PlayerChoiceContext context, Player player, CardPickRequest request);
+}
 public static class CardPicking
 {
     public static Task<IReadOnlyList<CardModel>> Pick(PlayerChoiceContext context, Player player,
         IEnumerable<CardModel> candidates, CardPickRequest request)
         => CoreApi.Get<ICardPicking>().Pick(context, player, candidates, request);
+
+    /// <summary>Select from the player's current hand, including cards added while awaiting the choice.</summary>
+    public static Task<IReadOnlyList<CardModel>> PickFromHand(PlayerChoiceContext context, Player player, CardPickRequest request)
+        => CoreApi.Get<IHandCardPicking>().PickFromHand(context, player, request);
 }
