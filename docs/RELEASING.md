@@ -27,7 +27,7 @@ Core 作为独立创意工坊 Mod 发布，仅 Karen 内嵌完整 Core；Junna �
 
 ```powershell
 ./prepare-release.ps1 -CorePackage dist/public/ShoujoKagekiCore `
-  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.2.1/public `
+  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.2.2/public `
   -ChangeNote '首次发布'
 ```
 
@@ -35,7 +35,7 @@ Core 作为独立创意工坊 Mod 发布，仅 Karen 内嵌完整 Core；Junna �
 
 ```powershell
 ./prepare-release.ps1 -CorePackage dist/public/ShoujoKagekiCore `
-  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.2.1/public-update `
+  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.2.2/public-update `
   -WorkshopId $CoreWorkshopId -ChangeNote $ReleaseNotes
 ```
 
@@ -63,7 +63,7 @@ ZIP 内以 `ShoujoKagekiCore/` 为顶层目录，可用于手动安装和 Karen 
 首次创建条目：
 
 ```powershell
-./publish-workshop.ps1 -Workspace out/releases/2.2.1/public/workshop `
+./publish-workshop.ps1 -Workspace out/releases/2.2.2/public/workshop `
   -Uploader $ModUploader -CreateNew
 ```
 
@@ -72,7 +72,7 @@ ZIP 内以 `ShoujoKagekiCore/` 为顶层目录，可用于手动安装和 Karen 
 更新已有条目：
 
 ```powershell
-./publish-workshop.ps1 -Workspace out/releases/2.2.1/public-update/workshop `
+./publish-workshop.ps1 -Workspace out/releases/2.2.2/public-update/workshop `
   -Uploader $ModUploader
 ```
 

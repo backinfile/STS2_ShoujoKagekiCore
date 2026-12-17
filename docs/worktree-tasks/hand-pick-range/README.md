@@ -20,10 +20,15 @@
 14. karen有修改吗
 15. 合并提交
 16. review所有修改
+17. 合入 Core 的 main 并清理
+18. 全部合并 清理分支 提交推送，提升修订版本号
+19. 两仓库 main 全部改动（含 Core 巡检文档），清理本次分支及已合入且空闲的分支，保留其他工作树
 
 ## 计划
 
 审查华恋水族馆和 Core 手牌选择改动。核对原版范围选择的确认规则，在候选少于下限时复现问题并调整原生选牌参数。定向验证候选不足、动态筛选以及达到下限后的手动确认。
+
+追加版本整理。核对两个仓库的主线与工作树，更新 Core 与华恋的修订版本号、依赖和更新说明。验证构建产物并同步到各自的远端主线。
 
 ## 结果
 
@@ -48,3 +53,20 @@ Core 2.2.1 三个目标均构建成功，使用华恋 v1.2.1 和隔离的 KarenS
 | `core.package.lock` | `9339c3bc7df38c119f540a6633c5cd3f619a2128eb106c2238ef39eaac5ee6e7` |
 
 华恋资源包和三版角色 DLL 的哈希与[上次实测](../hand-filter-turn-draw/README.md)一致。
+
+## 修订版本更新
+
+选牌修复 `daab55e` 已合入 Core 主线。原有巡检记录单独提交为 `d60db95`。Core 升至 2.2.2，更新构建默认值、清单、工坊更新说明和发行文档。华恋 `6725192` 升至 v1.2.2，最低 Core 依赖同步至 2.2.2。
+
+两仓库的桌面兼容包均构建成功。Core 严格校验通过，内嵌的 12 个文件与独立构建及锁定清单逐一匹配。更新版本后在 v0.111.1 单人战斗复测。双层水族馆共抽 7 张回合手牌，9 张手牌全部可选。成功把十字弓生成的《以觉悟的名义》和《打击》放进约定牌堆。范围选择与动态过滤的四个场景再次通过。截图和 `karen_check_hand` 显示水族馆结算后为 7 张，随后生成《打击》并选取后为 8 张，模型与可见节点一致。日志中未发现运行错误。其他两个目标在版本更新后只核对构建和产物。
+
+修订版实测包 SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `core.bundle` | `fc4f058c7c5acadace546e0e89b79246d47c0b0d79764093fa33bf20eb1fb2ca` |
+| `core.package.lock` | `51e5996ca1878fbe9ebe85bca62da00e3f0cfce750501a2cf6be88b2433f0e43` |
+| `ShoujoKagekiAijoKaren.pck` | `3e648a567af90c79124806dde22b931ef453b06898bdb3491fc27d2654457c1e` |
+| `ShoujoKagekiAijoKaren.Stable.dll` | `53a6da0ed7eac26e32c6a418d9745538a15bc16fdd65783d3a96b3c7462c36bf` |
+| `ShoujoKagekiAijoKaren.Main.dll` | `19f78488f00848eb19ac16a42db198af9f678e009adfb0b96fe39877f06737f6` |
+| `ShoujoKagekiAijoKaren.Beta.dll` | `ead1f6cc67a37ffbcf88d1935bb5778c8947d584a2030d55a3b4dd38455613b8` |

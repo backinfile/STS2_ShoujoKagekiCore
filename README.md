@@ -1,10 +1,10 @@
 # ShoujoKagekiCore 使用说明
 
-本文面向使用 Core 的玩家和 Mod 作者，说明 Core 2.2.1 的能力、配置与 API V1 接入方式。工坊包的 SDK 在同级单独提供。
+本文面向使用 Core 的玩家和 Mod 作者，说明 Core 2.2.2 的能力、配置与 API V1 接入方式。工坊包的 SDK 在同级单独提供。
 
-Core 的运行时 Mod ID 为 `ShoujoKagekiCore`，显示名为「少女歌剧ShoujoKageki」。正式版工坊包内另有由游戏加载的 Core API V1 清单。Karen v1.2.1 内嵌 Core 2.2.1。Junna 需使用依赖新 Mod ID 的版本。首次启动会在新配置缺失时继承旧配置，保留已有对局的 Core 存档字段。
+Core 的运行时 Mod ID 为 `ShoujoKagekiCore`，显示名为「少女歌剧ShoujoKageki」。正式版工坊包内另有由游戏加载的 Core API V1 清单。Karen v1.2.2 内嵌 Core 2.2.2。Junna 需使用依赖新 Mod ID 的版本。首次启动会在新配置缺失时继承旧配置，保留已有对局的 Core 存档字段。
 
-手动升级时，先把旧 Core 整个目录移出游戏加载路径，再解压与游戏分支对应的 2.2.1 包。直接覆盖 2.0.1 会留下兼容清单。若安装了内嵌 Core 1.x 的旧版 Karen 工坊包，也需更新该工坊项目或移除旧包。
+手动升级时，先把旧 Core 整个目录移出游戏加载路径，再解压与游戏分支对应的 2.2.2 包。直接覆盖 2.0.1 会留下兼容清单。若安装了内嵌 Core 1.x 的旧版 Karen 工坊包，也需更新该工坊项目或移除旧包。
 
 引导、服务端、存档与发布方面的实现约定见 [Core 实现文档](docs/IMPLEMENTATION.md)。[GitHub 仓库](https://github.com/backinfile/STS2_ShoujoKagekiCore)
 
