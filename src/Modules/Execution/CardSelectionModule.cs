@@ -52,7 +52,12 @@ public sealed class CardSelectionModule : ICoreModule, ICardSelection, ICardOpti
         ValidateRequest(context, player, request);
         var hand = player.PlayerCombatState?.Hand;
         if (hand == null || request.Maximum == 0) return [];
-        var preferences = new CardSelectorPrefs(request.Prompt, request.Minimum, request.Maximum);
+        var preferences = new CardSelectorPrefs(request.Prompt, request.Minimum, request.Maximum)
+        {
+            // Let FromHand take all matches when the minimum cannot be exceeded.
+            // Otherwise a range can open a prompt with too few cards to confirm.
+            RequireManualConfirmation = request.Minimum == 0
+        };
         await using var choice = new ScopedChoiceContext(context);
         var result = (await CardSelectCmd.FromHand(choice, player, preferences, filter, request.Source!)).ToArray();
         // Native selection returns all matches when fewer than the minimum are available.
