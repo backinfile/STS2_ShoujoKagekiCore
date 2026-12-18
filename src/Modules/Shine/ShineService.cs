@@ -322,16 +322,16 @@ public sealed partial class ShineService : IShineService, ICoreModule
         var combat = card.CombatState;
         Depleted.Set(card, true);
         Pending.Set(card, false);
-        var lifecycle = "temporary";
-        if (isPermanent)
-        {
-            Depleted.Set(permanent, true);
-            lifecycle = ShineArchive.Add(player, permanent);
-        }
-        if (CoreApi.Get<IShinePresentation>() is ShoujoKageki.Core.Runtime.Modules.Presentation.ShinePresentation presentation) presentation.PlayDepletion(card);
         try
         {
+            string? lifecycle = null;
             if (isPermanent)
+            {
+                Depleted.Set(permanent, true);
+                lifecycle = ShineArchive.MoveFromDeck(player, permanent);
+            }
+            if (CoreApi.Get<IShinePresentation>() is ShoujoKageki.Core.Runtime.Modules.Presentation.ShinePresentation presentation) presentation.PlayDepletion(card);
+            if (lifecycle != null)
             {
                 var context = new ShineDepletionContext(card, permanent, player, lifecycle)
                     { ChoiceContext = choice ?? new BlockingPlayerChoiceContext(), CombatState = combat };
@@ -348,9 +348,11 @@ public sealed partial class ShineService : IShineService, ICoreModule
         }
         finally
         {
-            if (card.Pile?.IsCombatPile == true) await CardPileCmd.RemoveFromCombat(card);
-            card.RemoveFromState();
-            if (isPermanent && !ReferenceEquals(card, permanent)) permanent.RemoveFromState();
+            if (!isPermanent || !ReferenceEquals(card, permanent))
+            {
+                if (card.Pile?.IsCombatPile == true) await CardPileCmd.RemoveFromCombat(card);
+                card.RemoveFromState();
+            }
         }
     }
     private static Func<Task, Task>? BeginNativePlay(CardModel card, PlayerChoiceContext choice, CardPlay play)

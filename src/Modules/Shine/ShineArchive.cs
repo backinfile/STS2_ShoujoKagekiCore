@@ -68,13 +68,15 @@ public static class ShineArchive
         archive.Sequence = last;
         Changed?.Invoke(player);
     }
-    internal static string Add(Player player, CardModel card)
+    internal static string MoveFromDeck(Player player, CardModel card)
     {
         var archive = For(player);
         var save = card.ToSerializable();
         var lifecycle = $"{player.NetId}:{checked(++archive.Sequence)}";
         archive.Cards.Add(save);
         archive.Lifecycles.Add(lifecycle);
+        // Observers must see the archived card already gone from the permanent deck.
+        card.RemoveFromState();
         Changed?.Invoke(player);
         return lifecycle;
     }

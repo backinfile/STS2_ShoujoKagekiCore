@@ -308,6 +308,39 @@ if (args.Contains("--copies-only"))
     if (service.GetState(independent) is not { Remaining: 3, Temporary: true } || service.GetState(permanent)?.Remaining != 4)
         throw new InvalidOperationException("A detached temporary copy must keep its independent budget.");
     Console.WriteLine("Permanent budget checks passed: stale reward marker, two resolutions, permanent writeback and independent temporary copy.");
+    // A subscriber can fail before the asynchronous card callback ever starts.
+    services.Add<ICoreConfiguration>(new ShoujoKageki.Core.Runtime.Modules.Configuration.CoreConfiguration());
+    services.Add<IShinePresentation>(new NoShinePresentation());
+    // Newer games expect a cache even for cards without saved properties. Full initialization requires Godot.
+    var cacheFlag = typeof(MegaCrit.Sts2.Core.Multiplayer.Serialization.ModelIdSerializationCache)
+        .GetField("_initialized", BindingFlags.Static | BindingFlags.NonPublic);
+    var previousFlag = cacheFlag?.GetValue(null);
+    service.SetState(permanent, 1, 6);
+    service.SetState(actual, 1, 6);
+    var interruption = new InvalidOperationException("Interrupted archive notification");
+    void Interrupt(Player player)
+    {
+        if (player.Deck.Cards.Contains(permanent) || !permanent.HasBeenRemovedFromState ||
+            ShineArchive.Snapshots(player).Single().Id != permanent.Id || actual.HasBeenRemovedFromState)
+            throw new InvalidOperationException("Archive observers must see the original removed and the combat copy still available.");
+        throw interruption;
+    }
+    ShineArchive.Changed += Interrupt;
+    try
+    {
+        cacheFlag?.SetValue(null, true);
+        await service.ResolveAsync(actual, () => Task.CompletedTask, CardResolutionKind.NativePlay);
+        throw new InvalidOperationException("The archive notification did not propagate its failure.");
+    }
+    catch (AggregateException error) when (error.GetBaseException() == interruption) { }
+    finally
+    {
+        ShineArchive.Changed -= Interrupt;
+        cacheFlag?.SetValue(null, previousFlag);
+    }
+    if (!actual.HasBeenRemovedFromState || owner.Deck.Cards.Count != 0 || ShineArchive.Snapshots(owner).Count != 1)
+        throw new InvalidOperationException("Interrupted depletion must clean up both cards and retain one archive entry.");
+    Console.WriteLine("Interrupted permanent depletion check passed.");
     Console.WriteLine("Copy lifecycle checks passed: runtime data, local cost, independence, Shine budgets, depleted snapshots and empty shells.");
     return;
 }
