@@ -62,6 +62,7 @@ public sealed class ModelExecutionModule : ICoreModule, IModelExecutionScopes, I
     }
     private void Install()
     {
+        MobileCannonPayload.Install(_patcher);
         foreach (var type in RuntimeEntry.Context.Discovery.Models.Select(model => model.ModelType).Distinct())
         {
             bool card = typeof(CardModel).IsAssignableFrom(type);
