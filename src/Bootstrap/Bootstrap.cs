@@ -7,14 +7,10 @@ using Godot;
 using Godot.Bridge;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Debug;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Multiplayer;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
-using MegaCrit.Sts2.Core.Models;
+using static ShoujoKageki.Core.Bootstrap.StartupSelection;
 
 namespace ShoujoKageki.Core.Bootstrap;
 
@@ -22,10 +18,9 @@ namespace ShoujoKageki.Core.Bootstrap;
 public static class Bootstrap
 {
     public const int BootstrapProtocol = 1;
-    public const string ModId = "ShoujoKagekiCore";
+    public const string ModId = StartupSelection.ModId;
     private const string LegacyModId = "ShoujoKagekiAijoCore";
-    internal const string CoordinationKey = "ShoujoKagekiAijoCore.BootstrapProtocol1";
-    private const string IdentityKey = CoordinationKey + ".ModId";
+    internal const string CoordinationKey = StartupSelection.CoordinationKey;
     private static readonly MegaCrit.Sts2.Core.Logging.Logger Log = new(ModId, LogType.Generic);
     private const string BridgeId = ModId + ".Discovery";
     internal static Type[] RuntimeTypes { get; private set; } = [];
@@ -51,16 +46,17 @@ public static class Bootstrap
         lock (AppDomain.CurrentDomain)
         {
             var prior = AppDomain.CurrentDomain.GetData(CoordinationKey) as string;
-            if (prior == "ready" && AppDomain.CurrentDomain.GetData(IdentityKey) as string == ModId) return;
+            if (prior == "ready" && RuntimeTypes.Length != 0) return;
             var startup = new Startup();
             var bridges = new Harmony(BridgeId);
             try
             {
-                if (prior == "ready" || ModManager.Mods.Any(x => x.manifest?.id == LegacyModId && x.state == ModLoadState.Loaded))
+                if ((prior == "ready" && AppDomain.CurrentDomain.GetData(IdentityKey) as string != ModId)
+                    || ModManager.Mods.Any(x => x.manifest?.id == LegacyModId && x.state == ModLoadState.Loaded))
                     throw new InvalidOperationException($"旧版 {LegacyModId} 已加载。请移出旧 Core，更新角色包后重启游戏。");
-                if (prior != null)
+                if (prior is not (null or "ready"))
                     throw new InvalidOperationException($"Core bootstrap is {prior}. Restart after correcting the reported error.");
-                AppDomain.CurrentDomain.SetData(CoordinationKey, "initializing");
+                if (prior == null) AppDomain.CurrentDomain.SetData(CoordinationKey, "initializing");
                 InitializeOnce(startup, bridges);
                 foreach (var legacy in ModManager.Mods.Where(x => x.manifest?.id == LegacyModId && x.state == ModLoadState.None))
                     legacy.state = ModLoadState.DisabledDuplicate;
@@ -111,9 +107,6 @@ public static class Bootstrap
         catch (Exception error) { Log.Error($"[Core startup] {step} cleanup failed: {error}"); }
     }
 
-    private static bool DependsOnCore(Mod mod) => mod.manifest?.dependencies?.Any(d => d.id == ModId) == true;
-    private static bool Eligible(Mod mod) => mod.state is ModLoadState.None or ModLoadState.DisabledDuplicate;
-
     private static void InitializeOnce(Startup startup, Harmony bridges)
     {
         startup.Stage = "mod identity";
@@ -133,18 +126,7 @@ public static class Bootstrap
             ?? throw new MissingFieldException(typeof(ReflectionHelper).FullName, "_modTypes");
         if (modTypesCache.GetValue(null) != null)
             throw new InvalidOperationException("Core 在模型反射缓存初始化后加载，请按 BaseLib → Core → 角色 Mod 排列。");
-        var requirements = new List<CoreRequirements>();
-        var minimumRelease = "1.0.0";
-        foreach (var role in ModManager.Mods.Where(x => x.state == ModLoadState.None && DependsOnCore(x)))
-        {
-            var dependency = role.manifest!.dependencies!.First(x => x.id == ModId);
-            if (dependency.minVersion != null && SemVersion.Parse(dependency.minVersion).CompareTo(SemVersion.Parse(minimumRelease)) > 0) minimumRelease = dependency.minVersion;
-            var path = Path.Combine(role.path, "core.requirements");
-            if (!File.Exists(path)) throw new InvalidDataException($"{role.manifest.id} 缺少 core.requirements，请重新安装完整角色包。");
-            var requirement = BundleSelection.Read<CoreRequirements>(path);
-            if (requirement.ModId != role.manifest.id) throw new InvalidDataException($"{role.manifest.id} 的 Core 需求身份不一致。");
-            requirements.Add(requirement);
-        }
+        var (requirements, minimumRelease) = ReadRequirements();
         startup.Stage = "bundle selection";
         var candidates = new List<BundleCandidate>();
 #if CORE_MANIFEST_LOADING || CORE_PUBLIC_WORKSHOP
@@ -184,6 +166,19 @@ public static class Bootstrap
             Log.Warn($"[Core startup] Game {startup.Game} is newer than the reference range; trying ABI-compatible {target.Name} runtime built for {startup.Baseline}.");
 
         startup.Stage = "assembly preflight";
+#if CORE_MANIFEST_LOADING || CORE_PUBLIC_WORKSHOP
+        if (AppDomain.CurrentDomain.GetData(SelectionKey) as string != selected.Fingerprint)
+            throw new InvalidOperationException("Core 版本选择与实际加载的包不一致。请启用随包的 Core 版本选择并重启游戏。");
+#endif
+        if (AppDomain.CurrentDomain.GetData(CoordinationKey) as string == "ready")
+        {
+            startup.Stage = "existing Core";
+            var runtime = RequireReadyHost(selected, target.Target);
+            RuntimeTypes = runtime.GetTypes();
+            foreach (var duplicate in entries.Where(x => x != _logicalMod)) duplicate.state = ModLoadState.DisabledDuplicate;
+            Log.Info($"[Core startup] reused verified host {startup}.");
+            return;
+        }
 #if CORE_PUBLIC_WORKSHOP
         startup.Api = RequirePublicApi(selected);
         startup.Runtime = typeof(Bootstrap).Assembly;
@@ -238,31 +233,6 @@ public static class Bootstrap
 #endif
         RuntimeTypes = types;
         Log.Info($"[Core startup] ready {startup}, candidates={candidates.Count}.");
-    }
-
-    internal static string DetectRuntimeTarget()
-    {
-        var choice = typeof(PlayerChoiceContext);
-        var owner = choice.GetProperty("OwnerId");
-        var action = choice.GetProperty("GameActionType");
-        var parameters = owner == null ? new[] { typeof(PlayerChoiceOptions) } : [typeof(Player), typeof(PlayerChoiceOptions)];
-        var begun = choice.GetMethod("SignalPlayerChoiceBegun", parameters);
-        var ended = choice.GetMethod("SignalPlayerChoiceEnded", Type.EmptyTypes);
-        if (begun is not { IsAbstract: true } || begun.ReturnType != typeof(Task)
-            || ended is not { IsAbstract: true } || ended.ReturnType != typeof(Task)
-            || (owner != null && (owner.PropertyType != typeof(ulong?) || owner.GetMethod is not { IsAbstract: true }
-                || choice.GetProperty("ModelStack")?.PropertyType != typeof(IEnumerable<AbstractModel>)))
-            || (action != null && (owner == null || Nullable.GetUnderlyingType(action.PropertyType)?.Name != "GameActionType"
-                || action.GetMethod is not { IsAbstract: true })))
-            throw new NotSupportedException("Unsupported PlayerChoiceContext ABI (OwnerId, GameActionType, ModelStack or choice signals).");
-
-        var card = typeof(CardModel);
-        var result = owner == null
-            ? AccessTools.Method(card, "GetResultPileTypeForCardPlay", Type.EmptyTypes)
-            : AccessTools.Method(card, "GetResultLocationForCardPlay", Type.EmptyTypes);
-        if (result == null || (owner == null ? result.ReturnType != typeof(PileType) : result.ReturnType.Name != "CardLocation"))
-            throw new NotSupportedException("Unsupported CardModel play result ABI.");
-        return action != null ? "beta" : owner != null ? "main" : "stable";
     }
 
 #if CORE_PUBLIC_WORKSHOP

@@ -21,6 +21,10 @@ if ($coreDependency.Count -ne 1 -or -not $coreDependency[0].min_version) { throw
 if ([Version]($bundle.releaseVersion.Split('-')[0]) -lt [Version]($coreDependency[0].min_version.Split('-')[0])) { throw 'Core package is older than the character dependency.' }
 if (@($manifest.dependencies | Where-Object { $_.id -eq 'BaseLib' }).Count -ne 1) { throw 'Character manifest must declare BaseLib.' }
 if ($bundle.manifestLoading) {
+    if (@($manifest.extra_dlls) -match '^(ShoujoKagekiCore(\.Api\.V1|\.Selector|\.Runtime\.[^.]+)?)\.dll$' -or
+        @($manifest.extra_pcks) -match '^(Core\.Resources|ShoujoKagekiCore)\.pck$') {
+        throw 'Character manifests must depend on Core and must not preload Core DLLs or resource packs.'
+    }
     foreach ($variant in @('Stable', 'Main', 'Beta')) {
         if (Test-Path -LiteralPath (Join-Path $source "lib/$ModId.$variant.dll")) {
             throw 'Manifest-loaded roles must omit compatibility DLLs.'

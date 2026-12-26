@@ -2,7 +2,7 @@
   "title": "ShoujoKagekiCore",
   "description": "让同一作者维护的多个少女歌剧 Mod 共用「闪耀」关键字及其规则，并提供公共配置、音乐播放器和数据服务。",
   "visibility": "public",
-  "changeNote": "2.2.3 — Fixed a startup error on Android when loading Aetheroth alongside Core.",
+  "changeNote": "2.3.0 — Select a compatible Core before loading the API and report conflicting Core copies at startup.",
   "tags": ["Tools & APIs"],
   "dependencies": [3737335127],
   "minBranch": null,

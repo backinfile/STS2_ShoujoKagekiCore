@@ -11,6 +11,8 @@
 
 工坊包的 SDK 位于包目录同级的 `<包目录>-sdk`，手动兼容包的 SDK 位于包内 `sdk/`。SDK 记录分支、Core 文件和角色文件的哈希，`prepare-role-workshop.ps1` 使用这些数据校验上传内容及分支范围。
 
+角色只引用 Core API，并在清单中声明对 `ShoujoKagekiCore` 的依赖。请勿通过角色的 `extra_dlls` 或 `extra_pcks` 预加载 Core 文件，也不要自行调用 `RuntimeEntry.Initialize`。自 2.3.0 起，工坊包内的 `selector/` 在游戏加载 API 前完成择版。内嵌完整包时需保留该目录。
+
 脚本支持 CharacterDirectory 与 OutputDirectory/ModId 为同一目录，生成 core.requirements 与 core.package.lock。锁文件记录构建时校验的 Core 发行版本与摘要，运行时按所有已启用 Mod 的需求选择兼容 Core。
 
 | 角色 | 打包结果 | 工坊依赖 |

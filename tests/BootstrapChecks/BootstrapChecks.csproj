@@ -3,5 +3,6 @@
   <ItemGroup>
     <Compile Include="../../src/Bootstrap/Bootstrap.cs" Link="Bootstrap.cs" />
     <Compile Include="../../src/Bootstrap/Bundle.cs" Link="Bundle.cs" />
+    <Compile Include="../../src/Bootstrap/StartupSelection.cs" Link="StartupSelection.cs" />
   </ItemGroup>
 </Project>

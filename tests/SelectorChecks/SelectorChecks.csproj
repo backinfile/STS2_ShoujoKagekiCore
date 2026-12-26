@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);CORE_SELECTOR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../BootstrapChecks/Stubs.cs" />
+    <Compile Include="../../src/Selector/Selector.cs" />
+    <Compile Include="../../src/Bootstrap/Bundle.cs" />
+    <Compile Include="../../src/Bootstrap/StartupSelection.cs" />
+  </ItemGroup>
+</Project>

@@ -1,10 +1,10 @@
 # ShoujoKagekiCore 使用说明
 
-本文面向使用 Core 的玩家和 Mod 作者，说明 Core 2.2.3 的能力、配置与 API V1 接入方式。工坊包的 SDK 在同级单独提供。
+本文面向使用 Core 的玩家和 Mod 作者，说明 Core 2.3.0 的能力、配置与 API V1 接入方式。工坊包的 SDK 在同级单独提供。
 
 Core 的运行时 Mod ID 为 `ShoujoKagekiCore`，显示名为「少女歌剧ShoujoKageki」。正式版工坊包内另有由游戏加载的 Core API V1 清单。Karen v1.2.3 内嵌 Core 2.2.3。Junna 需使用依赖新 Mod ID 的版本。首次启动会在新配置缺失时继承旧配置，保留已有对局的 Core 存档字段。
 
-手动升级时，先把旧 Core 整个目录移出游戏加载路径，再解压与游戏分支对应的 2.2.3 包。直接覆盖 2.0.1 会留下兼容清单。若安装了内嵌 Core 1.x 的旧版 Karen 工坊包，也需更新该工坊项目或移除旧包。
+手动升级时，先把旧 Core 整个目录移出游戏加载路径，再解压与游戏分支对应的完整包。直接覆盖 2.0.1 会留下兼容清单。若安装了内嵌 Core 1.x 的旧版 Karen 工坊包，也需更新该工坊项目或移除旧包。
 
 引导、服务端、存档与发布方面的实现约定见 [Core 实现文档](docs/IMPLEMENTATION.md)。[GitHub 仓库](https://github.com/backinfile/STS2_ShoujoKagekiCore)
 
@@ -38,15 +38,16 @@ Steam 在同一个 Core 条目中按分支提供正式版 v0.111.1 和测试版 
 
 ### 2.1 加载顺序
 
-**BaseLibCompatibilityHelper → BaseLib → ShoujoKagekiCore → 角色 Mod。**
+工坊包自带「少女歌剧 Core 版本选择」，无需单独订阅。
 
 | 先后 | Mod |
 | --- | --- |
 | 1 | BaseLibCompatibilityHelper |
 | 2 | BaseLib |
-| 3 | ShoujoKagekiCore.Api.V1（正式版包内） |
-| 4 | ShoujoKagekiCore |
-| 5 | ShoujoKagekiAijoKaren、ShoujoKagekiJunna 或其他依赖 Core 的角色 |
+| 3 | ShoujoKagekiCore.Selector（工坊包） |
+| 4 | ShoujoKagekiCore.Api.V1（正式版包内） |
+| 5 | ShoujoKagekiCore |
+| 6 | ShoujoKagekiAijoKaren、ShoujoKagekiJunna 或其他依赖 Core 的角色 |
 
 依赖 Core 的角色在清单中声明 Core 依赖，Core 在自己的清单中声明 BaseLib 依赖。本体按清单关系排列加载顺序，手动调整列表时也遵循上表。角色额外依赖其他库时，将这些库放在该角色之前。
 
@@ -54,7 +55,9 @@ Steam 在同一个 Core 条目中按分支提供正式版 v0.111.1 和测试版 
 
 ### 2.2 多角色与更新
 
-独立 Core 与 Karen 内嵌 Core 同时安装时，兼容包由引导器选择满足已启用角色要求的版本。原生清单包使用本体选中的 Core，初始化前核对各角色要求。Core 的逻辑 Mod ID 固定为 `ShoujoKagekiCore`，公共配置和共享状态按这个身份管理。
+独立 Core 与 Karen 内嵌 Core 同时安装时，2.3.0 起的工坊包在游戏加载 API 前选择满足已启用角色要求的完整 Core。手动兼容包由引导器择版。Core 的逻辑 Mod ID 固定为 `ShoujoKagekiCore`，公共配置和共享状态按这个身份管理。
+
+如果旧包或其他角色先加载了 Core，当前进程无法替换已绑定的 DLL。请更新旧包，把「少女歌剧 Core 版本选择」放在 Core API V1 和 Core 前面，把自带 Core DLL 的角色放在 Core 后面，然后重启游戏。
 
 独立 Core 随其工坊订阅更新，Karen 内嵌 Core 随 Karen 订阅更新。游戏启动后，本次进程使用选定的 Core 业务版本，更新在下次启动时采用。角色与 Core 的接口要求在启动阶段检查，版本信息和具体缺失能力通过诊断状态提供。
 

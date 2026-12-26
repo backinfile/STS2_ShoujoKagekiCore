@@ -60,5 +60,16 @@ if (broken.state != ModLoadState.Failed || dependent.state != ModLoadState.Faile
     throw new InvalidOperationException("A failed Core or its dependency was exposed as loaded.");
 checks++;
 Console.WriteLine("PASS initializer failure survives the native loader's state update");
+AppDomain.CurrentDomain.SetData(Bootstrap.CoordinationKey, "ready");
+AppDomain.CurrentDomain.SetData(Bootstrap.CoordinationKey + ".ModId", Bootstrap.ModId);
+var claimed = Core(directory);
+dependent.state = ModLoadState.None;
+ModManager._mods = [claimed, dependent];
+try { Bootstrap.Initialize(); }
+catch (InvalidOperationException error) when (error.Message.Contains("BaseLib")) { }
+if (claimed.state != ModLoadState.Failed || dependent.state != ModLoadState.Failed)
+    throw new InvalidOperationException("An external ready flag bypassed startup validation.");
+checks++;
+Console.WriteLine("PASS OBS-078 external ready flag cannot skip dependency validation");
 Console.WriteLine($"Bootstrap checks: {checks} passed, {failures} failed.");
 return failures == 0 ? 0 : 1;

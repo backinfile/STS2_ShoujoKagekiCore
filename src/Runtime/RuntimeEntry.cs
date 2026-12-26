@@ -17,7 +17,12 @@ public static class RuntimeEntry
     public static string Fingerprint { get; private set; } = "";
     public static void Initialize(string releaseVersion, string gameVersion, string fingerprint)
     {
-        if (Context != null) return;
+        if (Context != null)
+        {
+            if (Context.ReleaseVersion != releaseVersion || Fingerprint != fingerprint || !CoreApi.IsReady)
+                throw new InvalidOperationException($"Core {Context.ReleaseVersion} is already bound to a different or incomplete host.");
+            return;
+        }
         if (CoreApi.IsReady) throw new InvalidOperationException("Core API was bound before runtime initialization.");
         var stage = "module discovery";
         var harmony = new Harmony(CoreApi.ModId + ".Runtime");

@@ -17,6 +17,7 @@
  <ItemGroup Condition="'$(CorePublicWorkshop)' == 'true'">
   <Compile Include="../Bootstrap/Bootstrap.cs" />
   <Compile Include="../Bootstrap/Bundle.cs" />
+  <Compile Include="../Bootstrap/StartupSelection.cs" />
  </ItemGroup>
  <Import Project="../../build/GameReferences.props" />
  <ItemGroup>

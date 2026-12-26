@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <DefineConstants>$(DefineConstants);CORE_SELECTOR</DefineConstants>
+  </PropertyGroup>
+  <Import Project="../../build/GameReferences.props" />
+  <ItemGroup>
+    <Compile Include="../Bootstrap/Bundle.cs" />
+    <Compile Include="../Bootstrap/StartupSelection.cs" />
+  </ItemGroup>
+</Project>

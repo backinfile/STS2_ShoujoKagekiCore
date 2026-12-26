@@ -54,7 +54,7 @@ namespace MegaCrit.Sts2.Core.Modding {
     public sealed class ModInitializerAttribute(string method) : Attribute { }
     public enum ModLoadState { None, DisabledDuplicate, Loaded, Failed, Disabled }
     public sealed class ModDependency { public string id = ""; public string? minVersion; }
-    public sealed class ModManifest { public string id = ""; public string? version; public ModDependency[]? dependencies; }
+    public sealed class ModManifest { public string id = ""; public string? name; public string? version; public ModDependency[]? dependencies; }
     public sealed class Mod {
         public string path = "";
         public ModManifest? manifest;

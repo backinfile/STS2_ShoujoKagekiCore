@@ -17,6 +17,8 @@ Core 作为独立创意工坊 Mod 发布，仅 Karen 内嵌完整 Core；Junna �
 
 两份工坊包均在各自的 `<包目录>-sdk` 提供构建 SDK。严格校验检查发行身份、API、资源、分支所需文件及 SHA-256，并拒绝未列入摘要的文件及链接。工坊构建由已经运行的游戏初始化 Godot，省去独立游戏工程的本机初始化入口。
 
+从 2.3.0 起，两分支均随完整 Core 交付 `selector/ShoujoKagekiCore.Selector.json` 和同名 DLL。核对正式版依赖顺序为 BaseLib → Selector → API V1 → Core，测试版为 BaseLib → Selector → Core。独立包与 Karen 内嵌包并存时，检查日志中 `[Core selection]` 和 `[Core startup]` 的发行版本和指纹一致，且实际只初始化一次 Runtime。旧清单没有 Selector 依赖，升级时需同时检查旧排序。
+
 兼容手动安装包使用 `-StableGameDir <旧正式版> -MainGameDir <正式版> -BetaGameDir <旧测试版> -Godot <编辑器>` 构建。该包适用于维护旧游戏与开发实例。
 
 ## 2. 准备发行文件与工坊工作区
@@ -27,7 +29,7 @@ Core 作为独立创意工坊 Mod 发布，仅 Karen 内嵌完整 Core；Junna �
 
 ```powershell
 ./prepare-release.ps1 -CorePackage dist/public/ShoujoKagekiCore `
-  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.2.3/public `
+  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.3.0/public `
   -ChangeNote '首次发布'
 ```
 
@@ -35,7 +37,7 @@ Core 作为独立创意工坊 Mod 发布，仅 Karen 内嵌完整 Core；Junna �
 
 ```powershell
 ./prepare-release.ps1 -CorePackage dist/public/ShoujoKagekiCore `
-  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.2.3/public-update `
+  -PreviewImage $PreviewPng -OutputDirectory out/releases/2.3.0/public-update `
   -WorkshopId $CoreWorkshopId -ChangeNote $ReleaseNotes
 ```
 
@@ -63,7 +65,7 @@ ZIP 内以 `ShoujoKagekiCore/` 为顶层目录，可用于手动安装和 Karen 
 首次创建条目：
 
 ```powershell
-./publish-workshop.ps1 -Workspace out/releases/2.2.3/public/workshop `
+./publish-workshop.ps1 -Workspace out/releases/2.3.0/public/workshop `
   -Uploader $ModUploader -CreateNew
 ```
 
@@ -72,7 +74,7 @@ ZIP 内以 `ShoujoKagekiCore/` 为顶层目录，可用于手动安装和 Karen 
 更新已有条目：
 
 ```powershell
-./publish-workshop.ps1 -Workspace out/releases/2.2.3/public-update/workshop `
+./publish-workshop.ps1 -Workspace out/releases/2.3.0/public-update/workshop `
   -Uploader $ModUploader
 ```
 

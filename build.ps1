@@ -4,7 +4,7 @@ param(
     [string]$Godot = $env:GODOT_BIN,
     [string]$TelemetryEndpointPath = $env:SHOUJO_TELEMETRY_ENDPOINT_PATH,
     [string]$OutputDirectory = '',
-    [string]$Version = '2.2.3',
+    [string]$Version = '2.3.0',
     [string]$MainGameDir = $env:SHOUJO_MAIN_GAME,
     [string]$BaseLibPath,
     [switch]$ManifestLoading,
@@ -104,16 +104,29 @@ if (-not $publicWorkshop) {
 $manifest = Get-Content -LiteralPath (Join-Path $root 'ShoujoKagekiCore.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $manifest.version = $Version
 $sdk = Join-Path $staging 'sdk'
-if ($workshop) { $sdk = "$staging-sdk" }
+if ($workshop) {
+    $sdk = "$staging-sdk"
+    $selectorId = 'ShoujoKagekiCore.Selector'
+    $selectorDependency = [pscustomobject]@{ id=$selectorId; min_version='1.0.0' }
+    $selectorTarget = if ($publicWorkshop) { 'main' } else { 'beta' }
+    $selectorDir = Join-Path $staging 'selector'
+    New-Item -ItemType Directory -Path $selectorDir | Out-Null
+    Build-Core "src/Selector/$selectorId.csproj" $games[$selectorTarget] $selectorTarget
+    Copy-Item -LiteralPath (Join-Path $root "src/Selector/bin/ExportRelease/net9.0/$selectorId.dll") -Destination $selectorDir
+    [ordered]@{ id=$selectorId; name='少女歌剧 Core 版本选择'; version='1.0.0'; min_game_version=$bounds[$selectorTarget][0]
+        has_dll=$true; has_pck=$false; affects_gameplay=$false; dependencies=$manifest.dependencies } |
+        ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $selectorDir "$selectorId.json") -Encoding UTF8
+}
 if ($publicWorkshop) {
     $manifest | Add-Member -NotePropertyName min_game_version -NotePropertyValue $mainBaseline
     $manifest.has_pck = $true
     $apiModId = 'ShoujoKagekiCore.Api.V1'
     $manifest.dependencies += [pscustomobject]@{ id=$apiModId; min_version=$Version }
     [ordered]@{ id=$apiModId; name='少女歌剧 Core API V1'; version=$Version; min_game_version=$mainBaseline
-        has_dll=$true; has_pck=$false; affects_gameplay=$false } |
-        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $staging "api/$apiModId.json") -Encoding UTF8
+        has_dll=$true; has_pck=$false; affects_gameplay=$false; dependencies=@($selectorDependency) } |
+        ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $staging "api/$apiModId.json") -Encoding UTF8
 } elseif ($betaWorkshop) {
+    $manifest.dependencies += $selectorDependency
     $manifest | Add-Member -NotePropertyName min_game_version -NotePropertyValue $betaBaseline
     $manifest | Add-Member -NotePropertyName extra_dlls -NotePropertyValue @($apiAssembly, $targets.beta.assembly)
     $manifest | Add-Member -NotePropertyName extra_pcks -NotePropertyValue @($resourcePack)

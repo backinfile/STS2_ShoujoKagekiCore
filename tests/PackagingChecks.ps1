@@ -43,6 +43,13 @@ foreach ($modId in @('ShoujoKagekiAijoKaren', 'ShoujoKagekiJunna', 'ExampleChara
     & $pack -CorePackage $fixture -CharacterDirectory $role -OutputDirectory $upload -ModId $modId
     if ($modId -eq 'ShoujoKagekiAijoKaren') {
         Check ((Get-FileHash (Join-Path $embedded 'core.bundle')).Hash -eq (Get-FileHash (Join-Path $fixture 'core.bundle')).Hash) 'Karen embeds identical official Core'
+        if ($bundle.manifestLoading) {
+            $roleManifest = Join-Path $source "$modId.json"
+            $preload = Get-Content -LiteralPath $roleManifest -Raw -Encoding UTF8 | ConvertFrom-Json
+            $preload | Add-Member -NotePropertyName extra_dlls -NotePropertyValue @('ShoujoKagekiCore.Api.V1.dll')
+            $preload | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $roleManifest -Encoding UTF8
+            Reject { & $pack -CorePackage $fixture -CharacterDirectory $source -OutputDirectory $upload -ModId $modId } 'must not preload Core'
+        }
     } else {
         New-Item -ItemType Directory -Path $embedded | Out-Null
         Reject { & $pack -CorePackage $fixture -CharacterDirectory $role -OutputDirectory $upload -ModId $modId } 'Only Karen embeds Core'

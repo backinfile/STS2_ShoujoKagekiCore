@@ -57,6 +57,7 @@ STS2_ShoujoKagekiCore/
   prepare-release.ps1      ZIP、哈希与工坊工作区
   publish-workshop.ps1     官方 ModUploader 上传入口
   src/
+    Selector/              工坊包在 API 绑定前选择完整发行包
     Bootstrap/             固定入口、候选发现、版本选择、启动诊断
     Api.V1/                面向角色作者的第一版公开接口
     Runtime/               公共业务、状态与模块调度
@@ -87,16 +88,19 @@ workshop/
       ShoujoKagekiCore.json
       ShoujoKagekiCore.dll
       core.bundle
-      lib/1.2.0/
-        api/ShoujoKagekiCore.Api.V1.dll
-        stable/ShoujoKagekiCore.Runtime.Stable.dll
-        main/ShoujoKagekiCore.Runtime.Main.dll
-        beta/ShoujoKagekiCore.Runtime.Beta.dll
-      resources/1.2.0/Core.Resources.pck
-      sdk/...
+      selector/
+        ShoujoKagekiCore.Selector.json
+        ShoujoKagekiCore.Selector.dll
+      api/                              正式版
+        ShoujoKagekiCore.Api.V1.json
+        ShoujoKagekiCore.Api.V1.dll
+      ShoujoKagekiCore.pck              正式版
+      ShoujoKagekiCore.Api.V1.dll       测试版
+      ShoujoKagekiCore.Runtime.Beta.dll 测试版
+      Core.Resources.pck                测试版
 ```
 
-目录中的 `1.2.0` 为格式示例。Core 清单与引导 DLL 放在同一目录，业务文件按发行版本分组。`build.ps1` 生成完整 Core Mod，`prepare-release.ps1` 生成以上工作区、ZIP 和哈希，上传使用 `publish-workshop.ps1`。命令与首次发布、更新步骤见 [发布说明](RELEASING.md)。
+每份工坊包只包含对应分支的文件。正式版 Runtime 编入根 DLL，测试版由游戏按清单加载额外 DLL 和资源。SDK 位于包外。`build.ps1` 生成完整 Core Mod，`prepare-release.ps1` 生成以上工作区、ZIP 和哈希，上传使用 `publish-workshop.ps1`。命令与首次发布、更新步骤见 [发布说明](RELEASING.md)。
 
 ### 3.3 角色工坊上传内容
 
@@ -130,9 +134,9 @@ Core 的游戏清单声明 `has_dll`，公共资源包由选中版本的引导�
 
 ```mermaid
 flowchart TD
-    Packages[独立 Core 工坊条目与 Karen 内嵌包] --> Bootstrap[固定 Bootstrap DLL]
-    Bootstrap --> Selection[选择兼容发行包并收敛重复条目]
-    Selection --> Runtime[选中的业务 Runtime]
+    Packages[独立 Core 工坊条目与 Karen 内嵌包] --> Selection[Selector 选择兼容发行包并收敛重复条目]
+    Selection --> Bootstrap[游戏按清单加载选中包，Bootstrap 复核]
+    Bootstrap --> Runtime[选中的业务 Runtime]
     Runtime --> Api[版本化作者接口]
     Authors[Karen、Junna 与其他角色 Mod] --> Api
     Runtime --> Stable[正式版适配]
@@ -173,6 +177,17 @@ BaseLib 提供现有的配置、枚举、牌堆、存档与钩子基础。Core �
 引导协议增加字段时，旧引导器按既有字段读取，新字段具有向后兼容的默认语义。第一版协议有效期间，每个发行包继续携带能够读取该协议的引导器。需要新增复杂发现策略时，采用固定入口加载的业务侧选择模块，并保持最早入口能够找到和调用它。
 
 ### 5.2 启动步骤
+
+#### 工坊包
+
+2.3.0 起，`ShoujoKagekiCore.Selector` 仅依赖 BaseLib，独立于 API 和 Runtime。正式版的 API 清单依赖 Selector，测试版的 Core 清单依赖 Selector。游戏会在调用测试版 Core 入口前处理 `extra_dlls`，因此入口自身只能复核绑定结果。
+
+1. Selector 和 Bootstrap 共用 `StartupSelection` 与 `BundleSelection`。按角色清单最低版本、`core.requirements`、游戏 ABI、BaseLib 和文件摘要筛选完整包。先取不高于游戏版本的最新适配基线，再取该基线的最高兼容发行版本。
+2. 本体按 ID 查找首条依赖。Selector 只交换游戏待加载列表中同 ID 的两个完整条目，保留路径、存储与来源，跳过其他重复项。正式版同时选择对应目录的 API 条目。用户禁用和加载失败的条目不参与替换。该操作依赖本体在遍历 `List<Mod>` 时按顺序加载，升级本体后需复验。
+3. 游戏通过原生清单加载 API、Runtime 和资源。Bootstrap 再校验角色要求、实际加载包和选择器记录的指纹。若已有宿主设置协议 1 的 `ready`，还需核对同一加载上下文中的 API、Runtime 文件哈希与模块标识、Runtime 发行号与指纹、API 就绪状态。匹配时复用，冲突时报告来源并标记 Core 和依赖角色加载失败。
+4. 旧版清单及自行加载额外 DLL 的角色可能早于 Selector 执行。进程内无法替换已绑定的程序集。若旧版 Core 已加载，只能复核已有宿主。启动日志中的 `alreadyLoaded=True` 表示需要检查旧包和排序。排查冲突时对照 `[Core selection]`、`[Core binding]` 和 `[Core startup]`，以及游戏实际加载的 DLL。来源清单中的版本号来自 Mod 清单，运行时版本号来自 `CoreContext.ReleaseVersion`。
+
+#### 手动兼容包
 
 1. 本体完成发现和依赖排序，开始加载第一份可用 Core 清单。
 2. 固定入口建立进程协调状态，并定位当前正在初始化的逻辑 Core 条目。

@@ -8,7 +8,11 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+#if CORE_SELECTOR
+namespace ShoujoKageki.Core.Selector;
+#else
 namespace ShoujoKageki.Core.Bootstrap;
+#endif
 
 public sealed record BundleTarget
 {
@@ -57,6 +61,9 @@ public static class BundleSelection
     public const string PublicBranch = "public";
     public const string BetaBranch = "public-beta";
     public const string ApiModId = "ShoujoKagekiCore.Api.V1";
+    public const string SelectorId = "ShoujoKagekiCore.Selector";
+    private const string SelectorAssembly = "selector/" + SelectorId + ".dll";
+    private const string SelectorManifest = "selector/" + SelectorId + ".json";
     public const string PublicApiAssembly = "api/" + ApiModId + ".dll";
     private const string PublicApiManifest = "api/" + ApiModId + ".json";
     public static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
@@ -107,6 +114,9 @@ public static class BundleSelection
             ValidateManifestLoading(bundle, manifest.RootElement);
         else if (bundle.WorkshopBranch != null)
             throw new InvalidDataException("Unsupported Core Workshop branch or a package that uses dynamic loading.");
+        if (bundle.ManifestLoading && (bundle.Files.ContainsKey(SelectorManifest)
+            || SemVersion.Parse(bundle.ReleaseVersion).CompareTo(SemVersion.Parse("2.3.0")) >= 0))
+            ValidateSelector(bundle, manifest.RootElement, root);
         var api = AssemblyName.GetAssemblyName(ResolvePath(root, bundle.ApiAssembly));
         if (api.Name != "ShoujoKagekiCore.Api.V1" || api.Version != new Version(1, 0, 0, 0))
             throw new InvalidDataException("Unexpected Core API assembly identity.");
@@ -137,6 +147,27 @@ public static class BundleSelection
         if (pack.Read(magic) != 4 || !magic.SequenceEqual("GDPC"u8)) throw new InvalidDataException("Core resource pack is invalid.");
         var fingerprint = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(bundle, JsonOptions))));
         return new BundleCandidate(Path.GetFullPath(root), source, bundle, fingerprint);
+    }
+
+    private static void ValidateSelector(CoreBundle bundle, JsonElement manifest, string root)
+    {
+        if (!bundle.Files.ContainsKey(SelectorManifest) || !bundle.Files.ContainsKey(SelectorAssembly)
+            || AssemblyName.GetAssemblyName(ResolvePath(root, SelectorAssembly)).Name != SelectorId)
+            throw new InvalidDataException("Invalid or missing Core selector.");
+        using var document = JsonDocument.Parse(File.ReadAllText(ResolvePath(root, SelectorManifest)));
+        var selector = document.RootElement;
+        if (selector.GetProperty("id").GetString() != SelectorId || selector.GetProperty("version").GetString() != "1.0.0"
+            || !selector.GetProperty("has_dll").GetBoolean() || selector.GetProperty("has_pck").GetBoolean()
+            || selector.GetProperty("affects_gameplay").GetBoolean()
+            || selector.TryGetProperty("extra_dlls", out _) || selector.TryGetProperty("extra_pcks", out _)
+            || selector.GetProperty("min_game_version").GetString() != manifest.GetProperty("min_game_version").GetString()
+            || !selector.GetProperty("dependencies").EnumerateArray().Any(d => d.GetProperty("id").GetString() == "BaseLib"))
+            throw new InvalidDataException("Invalid Core selector manifest.");
+        using var api = bundle.WorkshopBranch == PublicBranch
+            ? JsonDocument.Parse(File.ReadAllText(ResolvePath(root, PublicApiManifest))) : null;
+        if (!(api?.RootElement ?? manifest).GetProperty("dependencies").EnumerateArray().Any(d =>
+                d.GetProperty("id").GetString() == SelectorId && d.GetProperty("min_version").GetString() == "1.0.0"))
+            throw new InvalidDataException("The Core selector must run before loading the API.");
     }
 
     private static void ValidatePublicWorkshop(CoreBundle bundle, JsonElement manifest, string root)
